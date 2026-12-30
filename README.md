@@ -2,13 +2,9 @@
 
 Un gioco di carte e avventura per browser, ispirato a **Greed Island** di *Hunter × Hunter*. Si esplora il mondo con un Libro ad anelli in mano: vince chi riempie per primo le sue **40 caselle numerate**, e altri cinque giocatori stanno cercando le stesse carte.
 
-**▶ [Giocate subito nel browser](https://nicola-uba.github.io/hexa/)**, anche dal telefono, senza installare niente.
-
 ![La città di Vesperia, con il negozio, il mercato e la fontana](assets/vesperia.jpg)
 
-## Avvio sul proprio computer
-
-Per giocare basta il link qui sopra. Questi passaggi servono a chi vuole una copia propria o vuole modificare il gioco.
+## Avvio
 
 **1. Scaricate il progetto:**
 
@@ -45,7 +41,7 @@ Aprire `index.html` con un doppio clic non funziona: i browser non caricano i mo
 
 ### Dal telefono
 
-Sugli schermi touch compaiono i pulsanti. La copia avviata così, però, risponde solo al computer su cui gira: per aprirla dal telefono, sulla stessa rete, in `compose.yml` cambiate `127.0.0.1:8080:80` in `8080:80`, riavviate e usate l'indirizzo IP del computer.
+Sugli schermi touch compaiono i pulsanti. Il gioco però risponde solo al computer su cui gira: per aprirlo dal telefono, sulla stessa rete, in `compose.yml` cambiate `127.0.0.1:8080:80` in `8080:80`, riavviate e usate l'indirizzo IP del computer.
 
 ## Comandi
 
@@ -69,11 +65,11 @@ Per cominciare parlate con **Ada**, vicino alla piazza di Vesperia.
 
 ## Salvataggio
 
-La partita si salva da sola nel browser. Resta legata al browser e all'indirizzo che usate: la versione online, `localhost:8080` e `127.0.0.1:8080` hanno tre salvataggi diversi. Cancellare i dati del sito cancella anche la partita.
+La partita si salva da sola nel browser. Resta legata all'indirizzo che usate: `localhost:8080` e `127.0.0.1:8080` hanno due salvataggi diversi. Cancellare i dati del sito cancella anche la partita.
 
 ## Per chi sviluppa
 
-JavaScript senza dipendenze e senza passaggi di build. Ogni push su `main` pubblica la cartella `public` su GitHub Pages. I test richiedono [Node.js](https://nodejs.org) 20 o più recente:
+JavaScript senza dipendenze e senza passaggi di build. I test richiedono [Node.js](https://nodejs.org) 20 o più recente:
 
 ```bash
 npm test
