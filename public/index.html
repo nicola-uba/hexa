@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hexa</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&family=RocknRoll+One&display=swap">
+<link rel="stylesheet" href="style.css?v=2">
+</head>
+<body>
+<main>
+  <div id="screen">
+    <canvas id="c" width="240" height="160" role="img" aria-label="Mappa di gioco"></canvas>
+    <div id="hud"></div>
+    <div id="foe" class="box" hidden></div>
+    <div id="hero" class="box" hidden></div>
+    <div id="card" class="card" hidden></div>
+    <div id="toast" aria-live="polite"></div>
+    <div id="menu" class="box" hidden></div>
+    <div id="tabs" hidden></div>
+    <button id="say" class="box" hidden aria-live="polite"></button>
+  </div>
+  <div id="pad">
+    <div class="cross">
+      <button data-k="ArrowUp" aria-label="Su">▲</button><button data-k="ArrowLeft" aria-label="Sinistra">◀</button>
+      <button data-k="ArrowRight" aria-label="Destra">▶</button><button data-k="ArrowDown" aria-label="Giù">▼</button>
+    </div>
+    <div class="ab"><button data-k="x">B<small>Libro</small></button><button data-k="z">A<small>Azione</small></button></div>
+  </div>
+  <p id="help">Frecce o WASD per muoverti · Z o Invio per parlare e confermare · X o Esc per aprire il Libro e tornare indietro</p>
+</main>
+<script type="module" src="js/game.js"></script>
+</body>
+</html>
