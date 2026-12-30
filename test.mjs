@@ -27,7 +27,9 @@ for (const [key, m] of Object.entries(MAPS)) {
   const near = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => seen.has(at(x + a, y + b)));
   things.forEach(([x, y]) => assert(near(x, y), `${key}: ${x},${y} irraggiungibile`)); m.houses.forEach(h => assert(seen.has(at(h.x + Math.floor(h.w / 2), h.y + h.h)), `${key}: porta di ${h.name} bloccata`));
   R.SECRETS.filter(q => q.at?.[0] === key).forEach(({ at: [, x, y], key: k }) => assert(wall(x, y) && near(x, y), `${k}: nascondiglio irraggiungibile`));
-  for (const [x, y, to, ax, ay] of m.exits) { assert(seen.has(at(x, y)), `${key}: uscita ${x},${y} bloccata`); assert(!'T#wo'.includes(MAPS[to].cells[ay][ax])); assert(MAPS[to].exits.some(e => e[2] === key)); }
+  for (const [x, y, to, ax, ay] of m.exits) { assert(seen.has(at(x, y)), `${key}: uscita ${x},${y} bloccata`); assert(!'T#wo'.includes(MAPS[to].cells[ay][ax])); assert(MAPS[to].exits.some(e => e[2] === key));
+    // si arriva dal bordo opposto: chi continua a camminare nella stessa direzione non deve tornare subito indietro
+    const dx = x === 0 ? -1 : x === W - 1 ? 1 : 0, dy = y === 0 ? -1 : y === H - 1 ? 1 : 0; assert(!MAPS[to].exits.some(e => e[0] === ax + dx && e[1] === ay + dy), `${key} → ${to}: si rimbalza fuori`); }
   R.QUESTS.filter(q => q.where === m.name).forEach(q => assert(m.npcs.some(n => n.who === q.who), q.who));
 }
 assert(R.QUESTS.every(q => Object.values(MAPS).some(m => m.name === q.where)));
@@ -48,7 +50,8 @@ assert.deepEqual([R.id('Scippo'), R.COPIA, R.POTION, R.id('Linfante'), R.id('Sae
   [s, me, r] = fresh(); set(me, R.COLPO); set(r, 7, 9); assert.equal(R.cast(s, me, r, R.COLPO, 9).got, 9);
   [s, me, r] = fresh(); set(me, 1, R.CAMBIO); set(r, 2); R.cast(s, me, r, R.CAMBIO); assert(me.cards[2] && r.cards[1] && !me.cards[1]);
   [s, me] = fresh(); set(me, R.GABELLA); s.rivals.forEach((x, k) => set(x, 10 + k)); R.levy(s, s.rivals.slice(0, 3)); assert.deepEqual(R.owned(me), [10, 11, 12]);
-  [s, me] = fresh(); me.cards = { 0: 1, 1: 3, [R.POTION]: 4 }; assert.equal(R.freeUsed(me), 6); R.faint(s); assert.equal(R.freeUsed(me), 3); assert(me.cards[0] && me.cards[1]);
+  [s, me] = fresh(); me.cards = { 0: 1, 1: 3, [R.POTION]: 4 }; assert.equal(R.freeUsed(me), 2); assert.equal(R.faint(s), 3); assert(me.cards[0] && me.cards[1]);
+  me.cards = { 1: 6, 2: 7, [R.POTION]: 12 }; assert.deepEqual(R.stacks(me), [[1, 5], [2, 5], [2, 1], [R.POTION, 5], [R.POTION, 5], [R.POTION, 2]]);
 }
 // acquisto dal mercato: soldi e carta cambiano mano una sola volta
 { const m = R.newGame(); m.me.cards = { 16: 1 }; R.list(m, -1, 16, 50); const l = m.market[0], g0 = m.rivals[0].gold; assert(R.buyListing(m, l, m.rivals[0]) && !R.buyListing(m, l, m.rivals[1])); assert.equal(m.me.gold, 250); assert.equal(m.rivals[0].gold, g0 - 50); }
@@ -107,7 +110,7 @@ function game(play) {
       while (R.freeUsed(me) > R.FREE - 4) { const i = R.owned(me).filter(i => R.spare(me, i) > 0 && R.CARDS[i].kind !== 'spell').sort((a, b) => me.cards[b] - me.cards[a])[0]; if (i === undefined) break; R.sell(s, i); }
       if (R.winner(s) === me) return { ...log, t, me: true };
     }
-    const { attack, duel } = R.rivalTurn(s); if (attack) defend(s.rivals[attack.k], attack);
+    const { attack, duel } = R.rivalTurn(s); s.rivals.forEach(r => assert(!(r.cards[R.MURO] > 3 || r.cards[R.RIMBALZO] > 3), 'troppe difese')); if (attack) defend(s.rivals[attack.k], attack);
     if (duel !== undefined) { const r = s.rivals[duel], can = R.stealable(s, me); r.rest = s.turn + R.REST; if (Math.random() < .25 && can.length) R.move(me, r, R.pick(can)); }
     for (const i of all) assert(R.copies(s, i) <= R.CARDS[i].limit, 'tiratura superata');
     for (const a of [me, ...s.rivals]) { assert(a.gold >= 0 && Number.isInteger(a.gold)); assert(Object.values(a.cards).every(n => n > 0)); }

@@ -63,11 +63,11 @@ export const MAPS = {
   isola: {
     name: 'Isola Tascabile', fill: 'w', path: ',', mobs: [0, 1, 2, 3, 4, 5],
     cells: grid(16, 13, ',', 'w', [
-      ['w', 1, 1, 2, 2], ['w', 13, 1, 2, 2], ['w', 1, 10, 3, 2], ['w', 12, 10, 3, 2], ['.', 3, 2, 10, 7], ['e', 3, 3, 4, 3], ['f', 8, 7, 4, 1], ['f', 3, 7, 2, 1], ['T', 12, 2, 1, 4], ['T', 7, 2, 1, 2], [',', 7, 9, 2, 4],
+      ['w', 1, 1, 2, 2], ['w', 13, 1, 2, 2], ['w', 1, 10, 3, 2], ['w', 12, 10, 3, 2], ['.', 3, 2, 10, 7], ['e', 3, 3, 4, 3], ['f', 8, 7, 4, 1], ['f', 3, 7, 2, 1], ['T', 12, 2, 1, 4], ['T', 7, 2, 1, 2], [',', 8, 0, 2, 2],
     ]),
-    houses: [], npcs: [{ who: 'Lia', x: 9, y: 5, dir: 'down' }], chest: [11, 2], spots: [], exits: [[7, 12, 'porto', 9, 14], [8, 12, 'porto', 10, 14]],
+    houses: [], npcs: [{ who: 'Lia', x: 9, y: 5, dir: 'down' }], chest: [11, 2], spots: [], exits: [[8, 0, 'porto', 9, 14], [9, 0, 'porto', 10, 14]],
   },
 };
 // L'isola segreta si raggiunge dal molo sud di Portobruma, ma solo dopo averla scoperta.
 const LAND_EXITS = MAPS.porto.exits;
-export const openIsle = on => { MAPS.porto.exits = on ? [...LAND_EXITS, [9, 15, 'isola', 7, 11], [10, 15, 'isola', 8, 11]] : LAND_EXITS; };
+export const openIsle = on => { MAPS.porto.exits = on ? [...LAND_EXITS, [9, 15, 'isola', 8, 1], [10, 15, 'isola', 9, 1]] : LAND_EXITS; };

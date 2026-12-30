@@ -7,7 +7,7 @@ import { MAPS, openIsle } from './maps.js';
 const $ = id => document.getElementById(id), g = $('c').getContext('2d'), KEY = 'hexa-2';
 const DIR = { ArrowUp: ['up', 0, -1], ArrowDown: ['down', 0, 1], ArrowLeft: ['left', -1, 0], ArrowRight: ['right', 1, 0] };
 let s = R.newGame(), saved = false, dir = 'down', walk = null, steps = 0, busy = false, battle = null, ui = null;
-try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && MAPS[d.map]) { s = { ...s, ...d }; saved = true; } } catch { }
+try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && MAPS[d.map]) { s = { ...s, ...d }; s.rivals.forEach(R.capGuards); saved = true; } } catch { }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { } };
 const map = () => MAPS[s.map], fl = n => `${n} fiorini`, card = i => R.CARDS[i], have = i => s.me.cards[i] || 0;
 const rank = i => i < R.SLOTS ? `${card(i).rank}-${card(i).limit}` : card(i).type === 'duel' ? 'Duello' : { spell: 'Magia', item: 'Oggetto', mob: 'Mostro' }[card(i).kind];
@@ -110,8 +110,12 @@ async function intro() {
   await say('Ada, vicino alla piazza, ti spiega come muoverti.');
 }
 async function gain(i, how = 'Hai ottenuto') { await say(`${how} ${card(i).name}!`, '', i); await fit(); await checkEnd(); }
-async function fit() { while (R.freeUsed(s.me) > R.room(s)) { const i = await pickCard(`Le ${R.room(s)} caselle libere sono piene: quale carta lasci andare?`, loose(), k => `x${R.spare(s.me, k)}`); if (i >= 0) R.take(s.me, i); } }
-const loose = () => R.owned(s.me).filter(i => R.spare(s.me, i) > 0);
+async function fit() {
+  for (let L; (L = R.stacks(s.me)).length > R.room(s);) {
+    const i = await ask(`Le ${R.room(s)} caselle libere sono piene: quale svuoti? Le sue carte vanno perse.`, L.map(([k, n]) => ({ ...cardOpt(k, `x${n}`), info: '' })));
+    if (i >= 0) while (L[i][1]--) R.take(s.me, L[i][0]);
+  }
+}
 
 /* ---------- luoghi ---------- */
 // Si resta nella lista, allo stesso punto, finché non si torna indietro.
@@ -293,9 +297,9 @@ async function useItem(k) {
 // Restituisce true se il Libro si deve chiudere: la magia ti ha spostato o hai scoperto un segreto.
 async function loosePage() {
   for (let i = 0; ;) {
-    const L = loose(); if (!L.length) { await say('Le caselle libere sono vuote.'); return false; }
-    i = await ask('', L.map(k => ({ ...cardOpt(k, `x${R.spare(s.me, k)}`), cls: card(k).rank ?? card(k).kind })), { cols: 5, start: i }); if (i < 0) return false;
-    const k = L[i], kind = card(k).kind, verb = { spell: 'Usa', item: 'Materializza', num: 'Materializza' }[kind];
+    const L = R.stacks(s.me); if (!L.length) { await say('Le caselle libere sono vuote.'); return false; }
+    i = await ask('', L.map(([k, n]) => ({ ...cardOpt(k, `x${n}`), cls: card(k).rank ?? card(k).kind })), { cols: 5, start: i }); if (i < 0) return false;
+    const [k] = L[i], kind = card(k).kind, verb = { spell: 'Usa', item: 'Materializza', num: 'Materializza' }[kind];
     if (await ask(`Ne hai ${have(k)}.`, ['Indietro', ...(verb ? [verb] : [])], { cardId: k }) !== 1) continue;
     if (kind === 'spell' ? await castFromBook(k) : await useItem(k)) return true;
   }

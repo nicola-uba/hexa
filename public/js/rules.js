@@ -90,7 +90,7 @@ export const CARDS = [
 ];
 export const id = name => { const i = CARDS.findIndex(c => c.name === name); if (i < 0) throw Error(`carta sconosciuta: ${name}`); return i; };
 const ids = (...names) => names.map(id);
-export const SLOTS = 40, FREE = 24, PACK = 200, DUEL_PACK = 120, TIP = 80, HINT = 300, POTION = id('Pozione');
+export const SLOTS = 40, FREE = 30, STACK = 5, PACK = 200, DUEL_PACK = 120, TIP = 80, HINT = 300, POTION = id('Pozione');
 export const code = i => String(i + 1).padStart(3, '0');
 const ALL = [...Array(SLOTS).keys()], SPELLS = CARDS.map((_, i) => i).filter(i => CARDS[i].kind === 'spell');
 export const [SCIPPO, COLPO, CAMBIO, GABELLA, MURO, RIMBALZO, AUREOLA, CASSAFORTE, SPIATA, GUIDA, BIGLIETTO, MAGNETE, COPIA, , , GELO, SCUDO, RIFLESSO] = SPELLS;
@@ -162,10 +162,11 @@ export const owned = a => Object.keys(a.cards).map(Number);
 export const nums = a => owned(a).filter(i => i < SLOTS);
 export const copies = (s, i) => [s.me, ...s.rivals].reduce((n, a) => n + (a.cards[i] || 0), 0) + s.market.filter(m => m.id === i).length;
 export const free = (s, i) => copies(s, i) < CARDS[i].limit;
-// Una copia per casella: doppioni, magie, mostri e pozioni occupano le caselle libere.
+// Una copia per casella numerata: doppioni, magie, mostri e pozioni vanno nelle caselle libere, in pile da 5 uguali.
 export const room = s => FREE + (s.secrets.includes('pozzo') ? 12 : 0);
 export const spare = (a, i) => a.cards[i] - (i < SLOTS ? 1 : 0);
-export const freeUsed = a => owned(a).reduce((n, i) => n + spare(a, i), 0);
+export const stacks = a => owned(a).flatMap(i => Array.from({ length: Math.ceil(spare(a, i) / STACK) }, (_, j) => [i, Math.min(STACK, spare(a, i) - j * STACK)]));
+export const freeUsed = a => stacks(a).length;
 // Il fattore resta sotto 2: rivendere al negozio a metà prezzo non deve mai rendere.
 export const value = (s, i, less = 0) => Math.round(CARDS[i].base * (i < SLOTS ? 1 + .8 * (copies(s, i) - less) / CARDS[i].limit : 1));
 export const maxHp = s => 20 + Math.min(20, s.wins) + s.bonus;
@@ -231,6 +232,8 @@ export function materialize(s, i) {
 export const isAttack = i => CARDS[i].type === 'att';
 export const stealable = (s, a) => nums(a).filter(i => a !== s.me || !s.seals.includes(Math.floor(i / 10)));
 export const guards = a => [MURO, RIMBALZO].filter(i => a.cards[i]);
+// Con più di 3 difese per tipo un rivale diventa impossibile da derubare.
+export const capGuards = r => [MURO, RIMBALZO].forEach(i => { while (r.cards[i] > 3) take(r, i); });
 // def: la carta con cui il bersaglio risponde. I rivali rispondono da soli, tu scegli.
 export function cast(s, from, to, sp, want, def = to === s.me ? undefined : guards(to)[0]) {
   if (!take(from, sp)) return null;
@@ -269,7 +272,7 @@ export function rivalTurn(s) {
   let act = pick(Object.entries(style.acts).flatMap(([a, n]) => Array(n).fill(a)));
   if (act === 'duel') { if (target && r.map === s.map && rested(s, r) && s.hp * 2 >= maxHp(s)) return { ...out, duel: k }; act = 'find'; }
   if (act === 'spell') {
-    if (owned(r).filter(i => CARDS[i].kind === 'spell' && !DUELS.includes(i)).length < 4 && r.gold >= PACK) buyPack(s, r).filter(i => !isAttack(i) && i !== MURO && i !== RIMBALZO || i === GABELLA).forEach(i => take(r, i));
+    if (owned(r).filter(i => CARDS[i].kind === 'spell' && !DUELS.includes(i)).length < 4 && r.gold >= PACK) { buyPack(s, r).filter(i => !isAttack(i) && i !== MURO && i !== RIMBALZO || i === GABELLA).forEach(i => take(r, i)); capGuards(r); }
     const best = v => stealable(s, v).filter(i => !r.cards[i]).sort((a, b) => CARDS[b].base - CARDS[a].base)[0];
     const sp = [COLPO, SCIPPO, CAMBIO].find(i => r.cards[i]);
     if (sp !== undefined && target && Math.random() < .3) {
@@ -347,7 +350,7 @@ export const SECRETS = [
   mat('Lama Onesta', 'lama', 'Basta bugie', 'Taglia soltanto le bugie. Chi ti mente, quando combatte?', 'davanti a un altro giocatore', c => c.k !== undefined, (s, c) => { s.rivals[c.k].sincere = true; return { text: `La lama attraversa ${c.who} senza lasciare un segno. Da oggi, in duello, i suoi gesti saranno quasi sempre sinceri.` }; }),
   mat('Uovo di Luna', 'luna', 'Mezzanotte vera', 'Si schiude tra gli alberi, di notte. La notte è quella fuori dalla tua finestra.', 'nel Bosco Sussurro, tra le 21 e le 6 del tuo orologio', c => c.map === 'bosco' && (c.hour >= 21 || c.hour < 6), () => ({ text: 'Il guscio si apre: ne esce un piccolo Gufolo, che decide di seguirti. Ogni tanto troverà qualche fiorino.' })),
   mat('Orologio Pigro', 'orologio', 'La pausa', 'Fa una pausa ogni pomeriggio. Il pomeriggio vero, il tuo.', 'tra le 13 e le 18 del tuo orologio', c => c.hour >= 13 && c.hour < 18, s => { s.sleep = 15; return { text: 'L\'orologio si ferma, e con lui tutti gli altri: per 15 turni i tuoi avversari non faranno niente.' }; }),
-  mat('Pozzo Tascabile', 'pozzo', 'Senza fondo', 'Profondo quanto la tasca che lo contiene. E se la tasca fosse piena?', `quando hai almeno ${FREE} caselle libere occupate`, (c, s) => freeUsed(s.me) >= FREE, () => ({ text: 'Il pozzo si apre in fondo al Libro: hai 12 caselle libere in più, per sempre.' })),
+  mat('Pozzo Tascabile', 'pozzo', 'Senza fondo', 'Profondo quanto la tasca che lo contiene. E se la tasca pesasse parecchio?', `quando hai almeno ${FREE} carte nelle caselle libere`, (c, s) => stacks(s.me).reduce((n, p) => n + p[1], 0) >= FREE, () => ({ text: 'Il pozzo si apre in fondo al Libro: hai 12 caselle libere in più, per sempre.' })),
   mat('Specchio in Ritardo', 'specchio', 'Un\'ora fa', 'Mostra com\'erano le cose poco fa. Comodo, se poco fa avevi una carta in più.', 'entro 10 turni da un furto subìto', (c, s) => !!s.stolen && s.turn - s.stolen.turn <= 10 && !!s.rivals[s.stolen.k].cards[s.stolen.i], s => { const { k, i } = s.stolen; move(s.rivals[k], s.me, i); s.stolen = null; return { text: `Nello specchio hai ancora la carta che ti ha preso ${s.rivals[k].name}. Allunghi la mano, e la riprendi.`, got: [i] }; }),
   mat('Corona di Nessuno', 'corona', 'Nessuno in testa', 'Chi è primo ha tutti gli occhi addosso. A meno che non sia nessuno.', 'mentre sei in testa alla classifica', (c, s) => ranking(s)[0] === s.me, s => { s.ghost = s.turn + 60; return { text: 'Ti ignorano tutti, con grande rispetto: per 60 turni nessuno ti attaccherà.' }; }),
   { key: 'fonti', name: 'Tre sorsi', clue: 'Tre città, tre fontane, la stessa acqua.', how: 'Bevi alle fontane di Vesperia, Runara e Portobruma.', fx: s => { s.bonus += 3; return { text: 'Hai bevuto a tutte e tre le fontane. L\'acqua si ricorda di te: +3 PV massimi.' }; } },
