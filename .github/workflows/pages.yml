@@ -1,8 +1,9 @@
-# Pubblica il gioco su GitHub Pages a ogni push su main.
+# Pubblica il gioco su GitHub Pages a ogni push su main, o a mano dalla scheda Actions.
 name: Pages
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
   pages: write
