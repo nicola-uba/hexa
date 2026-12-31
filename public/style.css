@@ -11,7 +11,7 @@ button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
 /* finestre */
 .box{position:absolute;background:var(--paper);color:var(--ink);border:max(2px,.4cqw) solid var(--ink);border-radius:max(10px,1.8cqw);font-size:max(13px,2.5cqw);text-align:left}
 #say{left:1.5%;right:1.5%;bottom:2.2%;min-height:22%;padding:2cqw 5cqw 1.6cqw 2.6cqw;display:flex;align-items:center;gap:2cqw;overflow:visible}
-#say .text{white-space:pre-line}
+#say .text{white-space:pre-line}#say .text b{display:block;font:400 1.35em/1.25 'RocknRoll One',sans-serif}
 #say canvas{width:14cqw;height:14cqw;margin:-7cqw 0 -.4cqw -1cqw;flex:none;border-radius:50%;border:max(2px,.4cqw) solid var(--ink);background:#bfe6f3}
 #say .tag{position:absolute;left:2cqw;top:0;transform:translateY(-58%);background:var(--red);color:#fff;border:max(2px,.35cqw) solid var(--ink);border-radius:99px;padding:.1cqw 1.8cqw;font:400 max(12px,2.1cqw)/1.5 'RocknRoll One',sans-serif}
 #say:has(canvas) .tag{left:17.5cqw}
@@ -23,12 +23,15 @@ button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
 #menu small{margin-left:auto;padding-left:1.5cqw;white-space:nowrap;font-size:.84em;font-weight:500}
 #menu canvas{width:max(34px,6.4cqw);border-radius:max(4px,.7cqw);border:max(1px,.2cqw) solid var(--ink);flex:none}
 #menu.pair:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+/* mosse: il nome in grande, sotto una riga di descrizione */
+#menu button:has(i){display:grid;grid-template-columns:1fr auto;align-content:center;gap:0 .8cqw;padding-inline:1.6cqw 1cqw}#menu span:has(i){display:contents;font:400 1em/1.25 'RocknRoll One',sans-serif}
+#menu span i{grid-area:2/1/3/3;font:500 .7em/1.2 'M PLUS Rounded 1c',sans-serif}#menu button:has(i) small{grid-area:1/2;padding:0}
 /* mosse: una tacca con il colore del ramo; spente quelle che adesso non si possono usare o imparare */
 #menu .tint{box-shadow:inset max(5px,.8cqw) 0 0 -1px var(--t)}
 #menu .off{opacity:.5}
 #menu .got small{color:#2b7a4b;font-weight:800}#menu .got:focus small{color:var(--C)}
-#menu.tree:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8cqw;right:6.5%;width:74%;max-width:none}
-#menu.tree button{border:max(1px,.25cqw) solid var(--ink);padding:.7cqw 1cqw .7cqw 1.8cqw;min-width:0}
+#menu.tree:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6cqw;right:6.5%;width:92%;max-width:none;max-height:63%;font-size:max(11px,2.1cqw)}
+#menu.tree button{border:max(1px,.25cqw) solid var(--ink);padding:.5cqw 1cqw .5cqw 1.8cqw;min-width:0}
 #menu.tree .got{background:#d5f0d3}#menu.tree .got:focus{background:var(--ink)}
 
 /* il Libro: copertina in pelle, anelli e tasche */
@@ -68,15 +71,17 @@ button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
 /* schermi piccoli: il menu è più alto, la tua barra va sotto quella dell'avversario */
 .bar{height:max(7px,1.5cqw);background:#c9d3e2;border:max(1px,.25cqw) solid var(--ink);border-radius:99px;overflow:hidden;margin-top:.4cqw}.bar i{display:block;height:100%;background:var(--C);transition:width .3s}.bar i.low{background:var(--red)}.bar.pe{height:max(5px,.9cqw)}.bar.pe i{background:#5aa7e0}
 #foe small,#hero small{display:block;font:500 max(10px,1.6cqw)/1.2 'M PLUS Rounded 1c',sans-serif}
-.battle #menu{top:auto;bottom:2.2%;max-height:none;z-index:1;width:46%;min-width:0}.battle #say:not(.wait){right:49%;min-height:25%;padding-right:1.5cqw}
+.battle #menu{top:auto;bottom:2.2%;max-height:none;z-index:1;width:56%;font-size:max(11px,2.3cqw);max-width:none;min-width:0}.battle #say:not(.wait){right:59%;min-height:25%;padding-right:1.5cqw}
 
 /* schermi piccoli: la tua barra sotto quella dell'avversario, menu più largo e testo più piccolo */
 @container (max-width:640px){
   #foe,#hero{left:2%;right:auto;width:48%;font-size:10px;padding:3px 7px 4px}#foe{top:3%}#hero{top:23%}
   #foe span,#hero span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#foe small,#hero small{font-size:9px}
-  .battle #menu{width:55%;font-size:11px;padding:2px}.battle #menu button{min-height:25px;padding:2px 4px}.battle #menu small{padding-left:2px}.battle #menu button.tint{padding-left:10px}
-  .battle #say:not(.wait){right:57.5%;font-size:11px;line-height:1.2;padding:6px 7px}
-  #menu.tree:not([hidden]){width:92%;max-height:60%;gap:3px;font-size:11px}#menu.tree button{padding:1px 4px 1px 10px;min-height:25px}#menu.tree small{padding-left:2px}
+  .battle #menu{width:64%;font-size:11px;padding:2px}.battle #menu button{min-height:22px;padding:2px 4px 2px 8px}#menu span i{font-size:9px}#menu button:has(i){gap:0 2px}
+  .battle #say:not(.wait){right:66.5%;font-size:11px;line-height:1.2;padding:6px 7px}
+  .battle #menu.pair{left:1.5%;width:auto}.battle:has(#menu.pair:not([hidden])) #say:not(.wait){right:1.5%;bottom:40%;min-height:0;padding:3px 8px}.battle:has(#menu.pair button:nth-child(7)) #say:not(.wait){bottom:50%}
+  .battle:has(#menu.pair:not([hidden])) #say:not(.wait) b{display:none}
+  #menu.tree:not([hidden]){max-height:58%;gap:3px;font-size:10px}#screen:has(#menu.tree:not([hidden])) #say{font-size:11px;line-height:1.2;padding:5px 10px}#menu.tree button{padding:1px 4px 1px 8px;min-height:25px}#menu.tree span i{display:none}
 }
 
 /* comandi */

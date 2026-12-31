@@ -11,7 +11,7 @@ const num = (rank, name, desc) => ({ kind: 'num', rank, name, desc, limit: RANKS
 const spell = (name, type, weight, limit, desc) => ({ kind: 'spell', type, weight, name, desc, limit, base: 100 });
 const duel = (name, power, weight, limit, desc) => ({ ...spell(name, 'duel', weight, limit, desc), base: 60, power });
 
-// Mostri: ramo dell'Estro, livelli, resistenza e mosse [nome, potenza, effetto]. La prima è la più semplice, 'charge' si prepara per un turno.
+// Mostri: ramo dell'Aura, livelli, resistenza e mosse [nome, potenza, effetto]. La prima è la più semplice, 'charge' si prepara per un turno.
 const mob = (name, type, lv, hp, base, drop, desc, ...moves) => ({ name, type, lv, hp, base, drop, desc, moves: moves.map(([name, power, fx = '']) => ({ name, type, cost: 0, power, fx })) });
 export const MOBS = [
   mob('Tizzolo', 1, [1, 3], 1, 90, 'Barattolo di Tuoni', 'Una fiammella permalosa.', ['Scintilla', 2.6], ['Vampa', 7, 'charge']),
@@ -91,7 +91,7 @@ export const CARDS = [
   duel('Vampata', 12, 2, 14, 'Magia da combattimento: la più potente di tutte.'),
   duel('Gelo', 3, 3, 20, 'Magia da combattimento: fa poco male, ma toglie una mossa.'),
   duel('Scudo', 0, 5, 40, 'Magia da combattimento: annulla tutto il danno di un turno.'),
-  duel('Riflesso', 0, 3, 20, 'Magia da combattimento: rimanda indietro magie e mosse di Estro. Non ferma i colpi semplici.'),
+  duel('Riflesso', 0, 3, 20, 'Magia da combattimento: rimanda indietro magie e mosse di Aura. Non ferma i colpi semplici.'),
   spell('Sigillo', 'seal', 4, 16, 'Blocca una carta non numerata di un avversario prima che la giochi. Mai due di fila.'),
   ...MOBS.slice(6).map(mobCard),
 ];
@@ -349,7 +349,7 @@ export function forget(s) { if (s.me.gold < FORGET) return false; s.me.gold -= F
 // Esperienza dopo una vittoria. Salendo di livello si recuperano i PV; restituisce le mosse di base appena imparate.
 export function gainXp(s, foe, duel) {
   const from = lv(s); s.xp += B.xpFor(foe.lv, from, duel); const to = lv(s); if (to === from) return null;
-  s.hp = maxHp(s); return { lv: to, moves: B.BASE.filter(m => m.lv > from && m.lv <= to).map(m => m.name) };
+  s.hp = maxHp(s); return { lv: to, moves: B.BASE.filter(m => m.lv > from && m.lv <= to).map(m => m.key) };
 }
 
 /* ---------- segreti: ognuno si scopre una volta sola ----------
@@ -393,7 +393,7 @@ export const SECRETS = [
   { key: 'geode', at: ['grotta', 20, 8], name: 'Il geode', clue: 'Nella grotta un cristallo batte come un cuore.', how: 'Esamina il cristallo che luccica, a destra nella Grotta Risonante.', fx: s => ({ text: 'Il cristallo si apre in due come una noce. Dentro ci sono delle magie, ancora calde.', got: gift(s, 'Sigillo', 'Vampata') }) },
   { key: 'tronco', at: ['valfioca', 1, 12], name: 'Il nascondiglio', clue: 'A Valfioca qualcuno, prima di ammalarsi, ha messo da parte qualcosa.', how: 'Esamina l\'albero che luccica, in basso a sinistra a Valfioca.', fx: s => ({ text: 'Dietro la corteccia c\'è un involto: «Per chi arriva dopo».', got: gift(s, 'Muro', 'Rimbalzo', 'Riflesso') }) },
   { key: 'valfioca', name: 'Nessuno tossisce più', clue: 'C\'è un paese dove il denaro non guarisce nessuno.', how: 'Cura tutti i malati di Valfioca.', fx: s => { s.bonus += 3; return { text: 'Valfioca è guarita! Le finestre si aprono, qualcuno tira fuori una fisarmonica. Ti mettono in mano tutto quello che hanno. +3 PV massimi.', got: gift(s, 'Aureola', 'Cassaforte', 'Vampata') }; } },
-  { key: 'ramo', name: 'Fino in cima', clue: 'Chi arriva in cima a un ramo vede l\'albero intero.', how: 'Impara tutte e tre le mosse di un ramo dell\'Estro.', fx: s => ({ text: 'Hai completato un ramo dell\'Estro. Il Libro lo sente, e si apre da solo su due pagine nuove.', got: gift(s, 'Sigillo', 'Riflesso') }) },
+  { key: 'ramo', name: 'Fino in cima', clue: 'Chi arriva in cima a un ramo vede l\'albero intero.', how: 'Impara tutte e tre le mosse di un ramo dell\'Aura.', fx: s => ({ text: 'Hai completato un ramo dell\'Aura. Il Libro lo sente, e si apre da solo su due pagine nuove.', got: gift(s, 'Sigillo', 'Riflesso') }) },
 ];
 const hidden = (s, q) => !s.secrets.includes(q.key);
 export const glints = s => SECRETS.filter(q => q.at && q.at[0] === s.map && hidden(s, q));

@@ -21,7 +21,7 @@ const pic = (i, scale = 3) => { const e = document.createElement('canvas'); e.wi
 const PLACE_NAMES = ['Negozio', 'Arena', 'Mercato', 'Informazioni', 'Bottega delle Magie', 'Sala dei Dadi'];
 function speak(text, tag) {
   const m = !tag && text.match(/^([^:]+): ([^]*)$/); if (m && (PEOPLE[m[1]] || PLACE_NAMES.includes(m[1]))) [, tag, text] = m;
-  const box = $('say'), kids = [el('span', text, 'text')]; if (tag) kids.unshift(el('b', tag, 'tag'));
+  const box = $('say'), body = el('span', '', 'text'), kids = [body], [before, title, after = ''] = text.split(/^# (.*)\n/m); body.append(before, ...(title ? [el('b', title)] : []), after); if (tag) kids.unshift(el('b', tag, 'tag'));
   if (PEOPLE[tag] && !battle) { const c = document.createElement('canvas'); c.width = c.height = 240; c.getContext('2d').drawImage(personSheet(tag, 'down', 0, 14), 20, 66, 240, 240, 0, 0, 240, 240); kids.unshift(c); }
   box.replaceChildren(...kids); box.hidden = false;
 }
@@ -47,8 +47,8 @@ const ask = (text, opts, { cols = 1, start = 0, cardId, tabs } = {}) => new Prom
   m.className = `box ${{ 1: '', 2: 'pair', 3: 'tree', 5: 'grid' }[cols]}`; $('tabs').hidden = !tabs;
   if (tabs) $('tabs').replaceChildren(...tabs.names.map((n, i) => { const b = el('button', n, i === tabs.now ? 'now' : ''); b.tabIndex = -1; b.onclick = () => end(100 + i); return b; }));
   m.replaceChildren(...opts.map((o, i) => {
-    const b = document.createElement('button'), { label, sub, id, cls, tint } = typeof o === 'string' ? { label: o } : o;
-    if (id !== undefined) b.append(pic(id)); b.append(el('span', label)); if (sub) b.append(el('small', sub));
+    const b = document.createElement('button'), { label, brief, sub, id, cls, tint } = typeof o === 'string' ? { label: o } : o;
+    if (id !== undefined) b.append(pic(id)); const name = el('span', label); if (brief) name.append(el('i', brief)); b.append(name); if (sub) b.append(el('small', sub));
     if (cls) b.className = cls; if (tint) { b.classList.add('tint'); b.style.setProperty('--t', tint); } b.onclick = () => end(i); return b;
   }));
   m.hidden = false; m.scrollTop = 0;
@@ -243,8 +243,8 @@ async function talk(n) {
 async function ada() {
   const tips = [
     ['Come trovo le carte?', 'Ogni carta numerata ha una sola origine: negozi, concorsi, mostri, forzieri o persone che la cambiano con altre carte. Le informazioni si comprano qui a Vesperia, oppure usa la magia Guida.'],
-    ['Come si combatte?', 'Con quattro mosse alla volta. I colpi semplici sono gratis, gli altri consumano Estro (PE), che torna un po\' a ogni turno. Se un avversario prepara un colpo forte, difenditi con Velo o fallo saltare. Un mostro sconfitto diventa una carta, che ti dice anche quale ramo teme.'],
-    ['Cos\'è l\'Estro?', `È l'energia che hai dentro. A ogni livello guadagni un punto da spendere nell'albero, nel Libro. I rami sono in cerchio: ${B.TYPES.map((x, i) => `${x} batte ${B.TYPES[(i + 1) % 6]}`).join(', ')}. Il ramo in cui investi di più è la tua indole: le sue mosse, e quelle dei rami vicini, ti riescono meglio.`],
+    ['Come si combatte?', `Con quattro mosse alla volta. I colpi semplici sono gratis, gli altri consumano Aura (PA), che torna un po' a ogni turno. Se un avversario prepara un colpo forte, difenditi con ${B.MOVES.Velo.name} o fallo saltare. Un mostro sconfitto diventa una carta, che ti dice anche quale ramo teme.`],
+    ['Cos\'è l\'Aura?', `È l'energia che hai dentro. A ogni livello guadagni un punto da spendere nell'albero, nel Libro. I rami sono in cerchio: ${B.TYPES.map((x, i) => `${x} batte ${B.TYPES[(i + 1) % 6]}`).join(', ')}. Il ramo in cui investi di più è la tua indole: le sue mosse, e quelle dei rami vicini, ti riescono meglio.`],
     ['E i duelli?', 'Chi perde cede una carta numerata. Oltre alle mosse, in duello puoi giocare le magie da combattimento, in vendita a Runara: fanno danni o li parano. Gli altri fanno lo stesso, ma un Sigillo può bloccare una loro carta prima che la giochino. Durante il duello nessuno può rubare carte.'],
     ['E le magie?', 'Si comprano solo a Runara, oltre la Zona Rossa. Per attaccare un giocatore devi averlo incontrato ed essere nella sua zona. Tieni sempre un Muro nel Libro: gli altri faranno lo stesso. Se non vuoi che lo usino, bloccalo prima con un Sigillo.'],
     ['Cosa vuol dire materializzare?', 'Trasformi una carta nell\'oggetto vero. Una pozione ti cura, ma una carta numerata materializzata non torna più nel Libro. Alcune, però, nel posto giusto, davanti alla persona giusta o al momento giusto, fanno succedere qualcosa. Se la carta vibra, ci sei.'],
@@ -263,7 +263,7 @@ async function lia() {
 // Chi ha sbagliato ramo può ricominciare, a pagamento.
 async function fosco() {
   for (let i = 0; ;) {
-    i = await ask(`Fosco: "Qui sotto l'Estro rimbomba. Se il tuo ha preso la strada sbagliata, posso farglielo dimenticare."\nHai ${fl(s.me.gold)}.`, [{ label: 'Azzera l\'albero', sub: `${R.FORGET}` }, 'Come si sceglie un ramo?', 'Saluta'], { start: i });
+    i = await ask(`Fosco: "Qui sotto l'Aura rimbomba. Se la tua ha preso la strada sbagliata, posso farglielo dimenticare."\nHai ${fl(s.me.gold)}.`, [{ label: 'Azzera l\'albero', sub: `${R.FORGET}` }, 'Come si sceglie un ramo?', 'Saluta'], { start: i });
     if (i === 1) await say('Guarda chi vuoi battere. Forza e Forgia reggono a lungo, Lancio e Muta colpiscono in fretta, Comando toglie le mosse agli altri. E chi completa un ramo può studiare l\'Enigma.', 'Fosco');
     else if (i !== 0) return;
     else if (!s.skills.length) await say('Il tuo albero è ancora vuoto. Che cosa dovrei cancellare?', 'Fosco');
@@ -278,8 +278,8 @@ const sparring = (name, type, moves, hp, more) => { const lv = R.lv(s); return B
 async function dummy() {
   for (let i = 0; ;) {
     i = await ask('Un manichino di paglia. Sembra che ti stia aspettando.', [{ label: 'Prova le tue mosse', sub: 'sta fermo' }, { label: 'Prova una mossa nuova', sub: 'dall\'albero' }, { label: 'Allenati sul serio', sub: 'risponde' }, 'Lascia stare'], { start: i }); if (i < 0 || i > 2) return;
-    let k; if (i === 1) { const L = B.TREE.flat(); k = L[await ask('', L.map(m => ({ label: m.name, tint: TINT[m.type], info: about(m) })), { cols: 3 })]; if (!k) continue; }
-    await gym(async () => { if (k) { s.moves = [k.name, ...s.moves.filter(x => x !== k.name).slice(0, 3)]; if (!s.skills.includes(k.name)) s.skills = [...s.skills, k.name]; } await combat(sparring('Manichino', null, [B.MOVES.Colpo, B.MOVES.Velo, STRAW], 60, { still: i < 2 })); });
+    let k; if (i === 1) { const L = B.TREE.flat(); k = L[await ask('', L.map(m => ({ label: m.name, brief: m.brief, tint: TINT[m.type], info: about(m) })), { cols: 3 })]; if (!k) continue; }
+    await gym(async () => { if (k) { s.moves = [k.key, ...s.moves.filter(x => x !== k.key).slice(0, 3)]; if (!s.skills.includes(k.key)) s.skills = [...s.skills, k.key]; } await combat(sparring('Manichino', null, [B.MOVES.Colpo, B.MOVES.Velo, STRAW], 60, { still: i < 2 })); });
   }
 }
 const STRAW = { name: 'Testata di paglia', type: null, cost: 0, power: 8, fx: 'charge' };
@@ -290,12 +290,12 @@ async function berta() {
   }
 }
 async function fightLesson() {
-  const r = { name: 'Berta', cards: { [R.RIFLESSO]: 1 } }, W = R.WAIT;
+  const r = { name: 'Berta', cards: { [R.RIFLESSO]: 1 } }, W = R.WAIT, [colpo, velo, sfera] = ['Colpo', 'Velo', 'Sfera'].map(k => B.MOVES[k].name);
   Object.assign(s, { moves: ['Colpo', 'Velo', 'Sfera'], skills: ['Sfera'] }); s.me.cards = { [R.id('Saetta')]: 1, [R.SIGILLO]: 1, [R.POTION]: 1 };
   const won = await combat(sparring('Berta', 2, [B.MOVES.Colpo, B.MOVES.Spillo], 42), { r, coach: [
-    ['A ogni turno scegliamo una mossa a testa. Colpo è semplice e non costa niente. Colpiscimi, non mi offendo.', W, 'Colpo'],
-    ['Le altre mosse consumano Estro, i PE sotto la tua barra: un po\' torna a ogni turno. Sfera appartiene al ramo Lancio, che batte il mio, Comando. Farà molto più male.', { name: 'Pugno pesante', type: 2, cost: 0, power: 9, fx: 'charge' }, 'Sfera'],
-    ['Hai letto? Sto preparando un colpo forte, e arriva adesso. Usa Velo: subisci un terzo del danno e recuperi Estro.', null, 'Velo'],
+    [`A ogni turno scegliamo una mossa a testa. ${colpo} è la più semplice e non costa niente. Colpiscimi, non mi offendo.`, W, colpo],
+    [`Le altre mosse consumano Aura, i PA sotto la tua barra: un po' torna a ogni turno. ${sfera} appartiene al ramo Lancio, che batte il mio, Comando. Farà molto più male.`, { name: 'Pugno pesante', type: 2, cost: 0, power: 9, fx: 'charge' }, sfera],
+    [`Hai letto? Sto preparando un colpo forte, e arriva adesso. Usa ${velo}: subisci un terzo del danno e recuperi Aura.`, null, velo],
     ['In duello si giocano anche le carte. Io ho in mano un Riflesso, che ti rimanderebbe la prossima magia. Bloccalo prima che lo usi: Magia, poi Sigillo.', W, 'Sigillo'],
     ['Ora il mio Riflesso non funziona più. Apri di nuovo Magia e lancia Saetta. Ricorda: il Sigillo non si può usare due volte di fila.', R.asMove(R.RIFLESSO), 'Saetta'],
     ['Adesso fai da te. Se ti serve, hai anche una pozione.', B.MOVES.Colpo],
@@ -354,11 +354,11 @@ async function secrets() {
 async function book() {
   for (let i = 0; ;) {
     const who = s.met.map(k => s.rivals[k]);
-    i = await ask(`Libro!\nCaselle piene ${R.nums(s.me).length}/${R.SLOTS}${s.halo ? ` · Aureola ${s.halo}` : ''}`, [{ label: 'Caselle numerate', sub: `${R.nums(s.me).length}/${R.SLOTS}` }, { label: 'Caselle libere', sub: `${R.freeUsed(s.me)}/${R.room(s)}` }, { label: 'Giocatori', sub: `${who.length}/${s.rivals.length}` }, { label: 'Estro', sub: `Lv ${R.lv(s)}${spare() ? ` · ${spare()} pt` : ''}` }, { label: 'Segreti', sub: `${s.secrets.length}/${R.SECRETS.length}` }, 'Aspetto', 'Nuova partita', 'Chiudi'], { start: i });
+    i = await ask(`Libro!\nCaselle piene ${R.nums(s.me).length}/${R.SLOTS}${s.halo ? ` · Aureola ${s.halo}` : ''}`, [{ label: 'Caselle numerate', sub: `${R.nums(s.me).length}/${R.SLOTS}` }, { label: 'Caselle libere', sub: `${R.freeUsed(s.me)}/${R.room(s)}` }, { label: 'Giocatori', sub: `${who.length}/${s.rivals.length}` }, { label: 'Aura', sub: `Lv ${R.lv(s)}${spare() ? ` · ${spare()} pt` : ''}` }, { label: 'Segreti', sub: `${s.secrets.length}/${R.SECRETS.length}` }, 'Aspetto', 'Nuova partita', 'Chiudi'], { start: i });
     if (i === 0) { if (await pages()) return; }
     else if (i === 1) { if (await loosePage()) return; }
     else if (i === 2) await say(`${R.ranking(s).map(a => a === s.me || who.includes(a) ? `${a.name} ${R.nums(a).length}${a === s.me ? '' : ` (${MAPS[a.map].name})`}` : `??? ${R.nums(a).length}`).join(' · ')}`, 'Classifica');
-    else if (i === 3) { if (await estro()) return; }
+    else if (i === 3) { if (await aura()) return; }
     else if (i === 4) await secrets();
     else if (i === 5) await mirror();
     else if (i === 6) { if (await ask('Vuoi cancellare questa partita e ricominciare?', ['No', 'Sì']) === 1) return restart(); }
@@ -367,33 +367,33 @@ async function book() {
 }
 const spare = () => B.points(R.lv(s), s.skills);
 const TINT = ['#e4593f', '#f2a02c', '#4aa35c', '#7a5bc4', '#3f7fd6', '#e0609a'];
-const about = m => `${m.name} · ${m.type === null ? 'nessun ramo' : B.TYPES[m.type]}${m.cost ? ` · ${m.cost} PE` : ''}${m.power ? ` · potenza ${m.power}${m.fx === 'multi' ? ' a colpo' : ''}` : ''}\n${m.desc}`;
+const about = m => `# ${m.name}\n${m.type === null ? 'nessun ramo' : B.TYPES[m.type]}${m.cost ? ` · ${m.cost} PA` : ''}${m.power ? ` · potenza ${m.power}${m.fx === 'multi' ? ' a colpo' : ''}` : ''}\n${m.desc}`;
 // L'albero, e le quattro mosse da portare in battaglia. Restituisce true se si è scoperto un segreto.
-async function estro() {
+async function aura() {
   for (let at = 0, now = 0; ;) {
     const { lv, xp, next } = B.level(s.xp), own = B.nature(s.skills), tabs = { names: ['Albero', 'Mosse'], now }, known = B.knows(lv, s.skills);
-    const L = now ? known.map(k => B.MOVES[k]) : B.TREE.flat(), got = m => (now ? s.moves : s.skills).includes(m.name), head = `Livello ${lv}${next ? ` (${xp}/${next})` : ''} · Punti ${spare()} · Indole ${own === null ? 'nessuna' : B.TYPES[own]}`;
-    at = await ask('', L.map(m => { const no = !now && !got(m) && B.lacks(lv, s.skills, m); return { label: m.name, sub: got(m) ? '✓' : now ? '' : `${m.tier + 1} pt`, tint: TINT[m.type], cls: got(m) ? 'got' : no ? 'off' : '', info: `${now ? `Mosse pronte ${s.moves.length}/${B.SLOTS}` : head}\n${about(m)}${no ? `\n${no}` : ''}` }; }), { cols: now ? 2 : 3, start: at, tabs });
+    const L = now ? known.map(k => B.MOVES[k]) : B.TREE.flat(), got = m => (now ? s.moves : s.skills).includes(m.key), head = `Livello ${lv}${next ? ` (${xp}/${next})` : ''} · Punti ${spare()} · Indole ${own === null ? 'nessuna' : B.TYPES[own]}`;
+    at = await ask('', L.map(m => { const no = !now && !got(m) && B.lacks(lv, s.skills, m); return { label: m.name, brief: m.brief, sub: got(m) ? '✓' : now ? '' : `${m.tier + 1} pt`, tint: TINT[m.type], cls: got(m) ? 'got' : no ? 'off' : '', info: `${now ? `Mosse pronte ${s.moves.length}/${B.SLOTS}` : head}\n${about(m)}${no ? `\n${no}` : ''}` }; }), { cols: 3, start: at, tabs });
     if (at < 0) return false; if (at >= 100) { now = at - 100; at = 0; continue; }
-    const m = L[at], i = s.moves.indexOf(m.name);
+    const m = L[at], i = s.moves.indexOf(m.key);
     if (now) {
       if (i >= 0) { if (s.moves.length > 1) s.moves.splice(i, 1); else await say('Almeno una mossa ti serve.'); }
-      else await equip(m.name);
+      else await equip(m.key);
       save();
     } else if (!got(m)) {
       const no = B.lacks(lv, s.skills, m); if (no) { await say(no); continue; }
       if (!await yes(`${about(m)}\nLa impari per ${m.tier ? `${m.tier + 1} punti` : '1 punto'}?`)) continue;
-      s.skills.push(m.name); await learned(m.name); if (B.TREE[m.type].every(got) && !s.secrets.includes('ramo')) { await reveal('ramo'); return true; }
+      s.skills.push(m.key); await learned(m.key); if (B.TREE[m.type].every(got) && !s.secrets.includes('ramo')) { await reveal('ramo'); return true; }
     }
   }
 }
 async function learned(k) {
-  if (s.moves.length < B.SLOTS) await say(`Hai imparato ${k}!`);
-  await equip(k, `Hai imparato ${k}! Puoi portare in battaglia ${B.SLOTS} mosse. `);
+  if (s.moves.length < B.SLOTS) await say(`Hai imparato ${B.MOVES[k].name}!`);
+  await equip(k, `Hai imparato ${B.MOVES[k].name}! Puoi portare in battaglia ${B.SLOTS} mosse. `);
 }
 async function equip(k, note = '') {
   if (s.moves.length < B.SLOTS) return s.moves.push(k);
-  const j = await ask(`${note}Quale lasci per ${k}?`, [...s.moves.map(k => ({ label: k, info: about(B.MOVES[k]) })), 'Nessuna'], { start: B.SLOTS }); if (s.moves[j]) s.moves[j] = k;
+  const j = await ask(`${note}Quale lasci per ${B.MOVES[k].name}?`, [...s.moves.map(k => ({ label: B.MOVES[k].name, brief: B.MOVES[k].brief, info: about(B.MOVES[k]) })), 'Nessuna'], { start: B.SLOTS }); if (s.moves[j]) s.moves[j] = k;
 }
 // Lo specchio: ogni pressione passa alla scelta successiva.
 async function mirror() {
@@ -479,7 +479,7 @@ async function attack(k, r) {
 function bars() {
   const { A, F } = battle, line = (n, max, cls) => { const i = el('i', '', n / max < .3 ? 'low' : ''), d = el('div', '', `bar ${cls}`); i.style.width = `${n / max * 100}%`; d.append(i); return d; };
   const box = (e, x, name, more = []) => { e.replaceChildren(el('span', name), line(x.hp, x.max, ''), ...more, el('small', B.status(x))); e.hidden = false; };
-  box($('foe'), F, `${F.name} Lv ${F.lv}${F.type === null ? '' : ` · ${B.TYPES[F.type]}`}`); box($('hero'), A, `Lv ${A.lv} · PV ${A.hp}/${A.max} · PE ${A.pe}`, [line(A.pe, A.maxPe, 'pe')]);
+  box($('foe'), F, `${F.name} Lv ${F.lv}${F.type === null ? '' : ` · ${B.TYPES[F.type]}`}`); box($('hero'), A, `Lv ${A.lv} · PV ${A.hp}/${A.max} · PA ${A.pe}`, [line(A.pe, A.maxPe, 'pe')]);
 }
 const leave = () => { battle = null; $('foe').hidden = $('hero').hidden = true; $('screen').classList.remove('battle'); };
 // Le magie che si possono giocare adesso contro r. Il Sigillo blocca una delle sue, mai due volte di fila.
@@ -502,7 +502,7 @@ async function combat(F, { boss, r, coach = [] } = {}) {
         // Senza un attacco che si possa usare adesso, Colpo c'è sempre.
         const M = A.moves.some(m => m.power && !B.blocked(A, m)) ? A.moves : [...A.moves, B.MOVES.Colpo];
         const more = [...(r ? [['Magia', `x${R.hand(s.me).reduce((n, k) => n + have(k), 0) + have(R.SIGILLO)}`, 'Gioca una carta da combattimento.']] : []), ['Pozione', `x${have(R.POTION)}`, `Recuperi PV, ma usi il turno.${r ? ' Una sola per duello.' : ''}`], ...(real ? [['Basta così', '', 'Finisci l\'allenamento.']] : r ? [] : [['Fuggi', '', 'Di solito funziona. Di solito.']])];
-        at = await ask(note + tip, [...M.map(m => { const v = B.versus(m.type, F.type); return { label: m.name, sub: m.cost ? `${m.cost} PE` : '', tint: TINT[m.type], cls: B.blocked(A, m) ? 'off' : '', info: about(m) + (m.power && v !== 1 ? `\n${v > 1 ? 'Efficace' : 'Poco efficace'} contro ${B.TYPES[F.type]}.` : '') }; }), ...more.map(([label, sub, info]) => ({ label, sub, info }))], { cols: 2, start: at });
+        at = await ask(note + tip, [...M.map(m => { const v = B.versus(m.type, F.type); return { label: m.name, brief: m.brief, sub: m.cost ? `${m.cost} PA` : '', tint: TINT[m.type], cls: B.blocked(A, m) ? 'off' : '', info: about(m) + (m.power && v !== 1 ? `\n${v > 1 ? 'Efficace' : 'Poco efficace'} contro ${B.TYPES[F.type]}.` : '') }; }), ...more.map(([label, sub, info]) => ({ label, sub, info }))], { cols: 2, start: at });
         if (at < 0) { at = 0; continue; } const what = more[at - M.length]?.[0];
         if (!what) { const no = B.blocked(A, M[at]); if (no) note = no; else me = M[at]; }
         else if (what === 'Magia') me = await magic(r, A, F);
@@ -520,7 +520,7 @@ async function combat(F, { boss, r, coach = [] } = {}) {
 }
 async function grow(F, duel) {
   const was = s.xp, up = R.gainXp(s, F, duel); toast(`+${s.xp - was} esperienza`); if (!up) return;
-  await say(`Livello ${up.lv}! Hai di nuovo tutti i PV, e un punto da spendere nell'albero: Libro, Estro.`); for (const k of up.moves) await learned(k);
+  await say(`Livello ${up.lv}! Hai di nuovo tutti i PV, e un punto da spendere nell'albero: Libro, Aura.`); for (const k of up.moves) await learned(k);
 }
 async function hunt(m, boss) {
   if (!await combat(R.wild(m), { boss })) return false;

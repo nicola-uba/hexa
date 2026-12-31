@@ -59,8 +59,8 @@ Sugli schermi touch compaiono i pulsanti. La copia avviata così, però, rispond
 
 - **Le carte.** Ognuna esiste in poche copie: «B-5» vuol dire rango B, cinque copie in tutto. Si trovano nei negozi, nei concorsi, nei forzieri, sconfiggendo mostri o facendo scambi con le persone.
 - **Il Libro.** Le caselle numerate tengono una copia ciascuna. Doppioni, magie, mostri e pozioni vanno nelle 30 caselle libere, fino a 5 carte uguali per casella.
-- **I combattimenti.** A ogni turno scegliete una delle vostre quattro mosse. I colpi semplici sono gratis, gli altri consumano Estro. Se l'avversario prepara un colpo forte avete un turno per difendervi.
-- **L'Estro.** Salendo di livello imparate mosse e guadagnate punti per un albero di sei rami: Forza, Lancio, Comando, Enigma, Forgia e Muta. Ogni ramo è efficace contro il successivo, e quello in cui investite di più vi riesce meglio.
+- **I combattimenti.** A ogni turno scegliete una delle vostre quattro mosse. I colpi semplici sono gratis, gli altri consumano Aura. Se l'avversario prepara un colpo forte avete un turno per difendervi.
+- **L'Aura.** Salendo di livello imparate mosse e guadagnate punti per un albero di sei rami: Forza, Lancio, Comando, Enigma, Forgia e Muta. Ogni ramo è efficace contro il successivo, e quello in cui investite di più vi riesce meglio.
 - **I mostri.** Vivono nell'erba alta. Chi viene sconfitto diventa una carta, che dice anche quale ramo teme. Se perdete, sparisce metà delle carte nelle caselle libere.
 - **Gli altri giocatori.** Potete scambiare carte, rubarle con le magie o sfidarli a duello, dove si giocano anche le magie da combattimento. Chi perde un duello cede una carta numerata.
 - **Difendersi.** Un Muro ferma una magia, un Rimbalzo la rimanda a chi l'ha lanciata, che può rispondere a sua volta finché uno dei due resta senza difese. Un Sigillo blocca una carta dell'avversario prima che la usi.
@@ -87,13 +87,13 @@ Oltre alle regole controllano che ogni mappa sia percorribile e simulano duelli 
 | File | Contenuto |
 |---|---|
 | `public/js/rules.js` | Carte, mostri, avversari, magie e segreti, senza interfaccia |
-| `public/js/battle.js` | Mosse, livelli, albero dell'Estro e turni di combattimento |
+| `public/js/battle.js` | Mosse, livelli, albero dell'Aura e turni di combattimento |
 | `public/js/maps.js` | Mappe, persone e uscite |
 | `public/js/game.js` | Menu, movimento, scontri e salvataggio |
 | `public/js/art.js`, `cards.js`, `mobs.js`, `pen.js` | Disegni, tutti fatti dal codice |
 | `test.mjs` | Test e simulazioni |
 
-I salvataggi usano il numero di ogni carta: le carte nuove si aggiungono solo in fondo a `CARDS`, in `rules.js`.
+I salvataggi usano il numero di ogni carta: le carte nuove si aggiungono solo in fondo a `CARDS`, in `rules.js`. Anche la chiave di ogni mossa, il primo valore in `battle.js`, finisce nei salvataggi e non va cambiata; il nome accanto invece è libero.
 
 ---
 
