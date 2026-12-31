@@ -59,13 +59,16 @@ Sugli schermi touch compaiono i pulsanti. La copia avviata così, però, rispond
 
 - **Le carte.** Ognuna esiste in poche copie: «B-5» vuol dire rango B, cinque copie in tutto. Si trovano nei negozi, nei concorsi, nei forzieri, sconfiggendo mostri o facendo scambi con le persone.
 - **Il Libro.** Le caselle numerate tengono una copia ciascuna. Doppioni, magie, mostri e pozioni vanno nelle 30 caselle libere, fino a 5 carte uguali per casella.
-- **I mostri.** Vivono nell'erba alta e tra le rocce. Ogni atteggiamento ha una sola mossa giusta, e chi viene catturato diventa una carta. Se perdete, sparisce metà delle carte nelle caselle libere.
-- **Gli altri giocatori.** Potete scambiare carte, rubarle con le magie o sfidarli a duello. Loro faranno lo stesso con voi, quindi tenete sempre un Muro nel Libro.
-- **I duelli.** Colpisci batte Afferra, Afferra batte Para, Para batte Colpisci. I gesti dell'avversario aiutano, ma a volte finge. Chi perde cede una carta numerata.
-- **Materializzare.** Trasforma una carta nell'oggetto vero, e la consuma. Nel posto giusto può svelare uno dei 21 segreti: se la carta vibra, ci siete.
+- **I combattimenti.** A ogni turno scegliete una delle vostre quattro mosse. I colpi semplici sono gratis, gli altri consumano Estro. Se l'avversario prepara un colpo forte avete un turno per difendervi.
+- **L'Estro.** Salendo di livello imparate mosse e guadagnate punti per un albero di sei rami: Forza, Lancio, Comando, Enigma, Forgia e Muta. Ogni ramo è efficace contro il successivo, e quello in cui investite di più vi riesce meglio.
+- **I mostri.** Vivono nell'erba alta. Chi viene sconfitto diventa una carta, che dice anche quale ramo teme. Se perdete, sparisce metà delle carte nelle caselle libere.
+- **Gli altri giocatori.** Potete scambiare carte, rubarle con le magie o sfidarli a duello, dove si giocano anche le magie da combattimento. Chi perde un duello cede una carta numerata.
+- **Difendersi.** Un Muro ferma una magia, un Rimbalzo la rimanda a chi l'ha lanciata, che può rispondere a sua volta finché uno dei due resta senza difese. Un Sigillo blocca una carta dell'avversario prima che la usi.
+- **Valfioca.** A est di Runara c'è un paese di malati che chiedono soldi per le medicine. Il denaro non li guarisce: scoprite voi che cosa serve.
+- **Materializzare.** Trasforma una carta nell'oggetto vero, e la consuma. Nel posto giusto può svelare uno dei 32 segreti: se la carta vibra, ci siete.
 - **Il finale.** Con 40 caselle piene comincia un quiz sulle carte: servono 7 risposte giuste su 10. Se un avversario riempie il Libro prima di voi, la partita è sua.
 
-Per cominciare parlate con **Ada**, vicino alla piazza di Vesperia.
+Per cominciare parlate con **Ada**, vicino alla piazza di Vesperia. Nel campo di allenamento a sud, **Berta** insegna a combattere e a difendere le carte, e un manichino si lascia colpire quanto volete: lì non si perde niente. L'aspetto del personaggio si cambia dal Libro.
 
 ## Salvataggio
 
@@ -83,7 +86,8 @@ Oltre alle regole controllano che ogni mappa sia percorribile e simulano duelli 
 
 | File | Contenuto |
 |---|---|
-| `public/js/rules.js` | Carte, mostri, avversari, duelli e segreti, senza interfaccia |
+| `public/js/rules.js` | Carte, mostri, avversari, magie e segreti, senza interfaccia |
+| `public/js/battle.js` | Mosse, livelli, albero dell'Estro e turni di combattimento |
 | `public/js/maps.js` | Mappe, persone e uscite |
 | `public/js/game.js` | Menu, movimento, scontri e salvataggio |
 | `public/js/art.js`, `cards.js`, `mobs.js`, `pen.js` | Disegni, tutti fatti dal codice |

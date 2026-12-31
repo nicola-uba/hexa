@@ -1,5 +1,6 @@
 import * as R from './rules.js';
-import { T, K, PEOPLE, personSheet, mobSheet, chest, paintMap, backdrop } from './art.js';
+import * as B from './battle.js';
+import { T, K, PEOPLE, WARDROBE, dress, ailing, personSheet, mobSheet, chest, paintMap, backdrop } from './art.js';
 import { MOB_ART } from './mobs.js';
 import { paintCard } from './cards.js';
 import { MAPS, openIsle } from './maps.js';
@@ -7,8 +8,10 @@ import { MAPS, openIsle } from './maps.js';
 const $ = id => document.getElementById(id), g = $('c').getContext('2d'), KEY = 'hexa-2';
 const DIR = { ArrowUp: ['up', 0, -1], ArrowDown: ['down', 0, 1], ArrowLeft: ['left', -1, 0], ArrowRight: ['right', 1, 0] };
 let s = R.newGame(), saved = false, dir = 'down', walk = null, steps = 0, busy = false, battle = null, ui = null;
-try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && MAPS[d.map]) { s = { ...s, ...d }; s.rivals.forEach(R.capGuards); saved = true; } } catch { }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { } };
+try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && MAPS[d.map]) { s = { ...s, ...d }; if (d.xp === undefined) R.wake(s); s.rivals.forEach(R.capGuards); saved = true; } } catch { }
+// real: la partita vera, mentre in palestra si gioca su una copia.
+let real = null;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(real ?? s)); } catch { } };
 const map = () => MAPS[s.map], fl = n => `${n} fiorini`, card = i => R.CARDS[i], have = i => s.me.cards[i] || 0;
 const rank = i => i < R.SLOTS ? `${card(i).rank}-${card(i).limit}` : card(i).type === 'duel' ? 'Duello' : { spell: 'Magia', item: 'Oggetto', mob: 'Mostro' }[card(i).kind];
 const el = (tag, text, cls = '') => { const e = document.createElement(tag); e.textContent = text; e.className = cls; return e; };
@@ -26,9 +29,10 @@ function speak(text, tag) {
 /* ---------- finestre: say() aspetta conferma, ask() restituisce l'indice o -1 ---------- */
 function show(i) {
   $('card').hidden = i === undefined; if (i === undefined) return;
-  const c = card(i), top = el('header', ''), tells = c.kind === 'mob' ? R.MOBS.find(m => m.name === c.name).tells.map(([t, k]) => `${t} → ${R.MOVES[k]}`).join('\n') : '';
+  if (i instanceof Node) { $('card').className = 'card'; return $('card').replaceChildren(i); }
+  const c = card(i), top = el('header', ''), type = c.kind === 'mob' && R.MOBS.find(m => m.name === c.name).type;
   if (i < R.SLOTS) top.append(el('b', R.code(i))); top.append(el('span', c.name), el('b', rank(i)));
-  $('card').className = `card ${c.rank ?? c.kind}`; $('card').replaceChildren(top, pic(i, 6), el('p', c.desc + (tells && `\n${tells}`)));
+  $('card').className = `card ${c.rank ?? c.kind}`; $('card').replaceChildren(top, pic(i, 6), el('p', c.desc + (type !== false ? `\nRamo: ${B.TYPES[type]}. Teme: ${B.TYPES[B.foeOf(type)]}.` : '')));
 }
 // Si salva prima di mostrare ogni messaggio: ricaricare la pagina non annulla furti e sconfitte.
 const say = (text, tag, i) => new Promise(done => {
@@ -40,18 +44,19 @@ const say = (text, tag, i) => new Promise(done => {
 const ask = (text, opts, { cols = 1, start = 0, cardId, tabs } = {}) => new Promise(done => {
   show(cardId); speak(text); $('say').className = 'box';
   const m = $('menu'), end = i => { ui = null; m.hidden = $('say').hidden = $('card').hidden = $('tabs').hidden = true; hud(); done(i); };
-  m.className = `box ${{ 1: '', 2: 'pair', 5: 'grid' }[cols]}`; $('tabs').hidden = !tabs;
+  m.className = `box ${{ 1: '', 2: 'pair', 3: 'tree', 5: 'grid' }[cols]}`; $('tabs').hidden = !tabs;
   if (tabs) $('tabs').replaceChildren(...tabs.names.map((n, i) => { const b = el('button', n, i === tabs.now ? 'now' : ''); b.tabIndex = -1; b.onclick = () => end(100 + i); return b; }));
   m.replaceChildren(...opts.map((o, i) => {
-    const b = document.createElement('button'), { label, sub, id, cls } = typeof o === 'string' ? { label: o } : o;
+    const b = document.createElement('button'), { label, sub, id, cls, tint } = typeof o === 'string' ? { label: o } : o;
     if (id !== undefined) b.append(pic(id)); b.append(el('span', label)); if (sub) b.append(el('small', sub));
-    if (cls) b.className = cls; b.onclick = () => end(i); return b;
+    if (cls) b.className = cls; if (tint) { b.classList.add('tint'); b.style.setProperty('--t', tint); } b.onclick = () => end(i); return b;
   }));
   m.hidden = false; m.scrollTop = 0;
   const kids = [...m.children]; let at = Math.max(0, Math.min(start, kids.length - 1));
   const mark = i => { if (!kids[i]) return; at = i; if (opts[i].info) speak(opts[i].info); };
-  m.onfocusin = e => mark(kids.indexOf(e.target.closest('button')));
-  mark(at); kids[at]?.focus();
+  // Se c'è un testo, resta finché non ci si sposta tra le scelte.
+  m.onfocusin = e => { const i = kids.indexOf(e.target.closest('button')); if (i !== at) mark(i); };
+  if (!text) mark(at); kids[at]?.focus();
   ui = {
     ok: () => end(at), back: () => end(-1),
     move: k => {
@@ -74,7 +79,7 @@ async function howMany(text, k, sub) {
 const yes = async (text, cardId) => await ask(text, ['Sì', 'No'], { cardId }) === 0;
 function toast(t) { const p = el('p', t); $('toast').append(p); while ($('toast').children.length > 3) $('toast').firstChild.remove(); setTimeout(() => p.remove(), 5000); }
 function hud() {
-  $('hud').replaceChildren(el('b', map().name), ...[fl(s.me.gold), `Libro ${R.nums(s.me).length}/${R.SLOTS}`, `PV ${s.hp}/${R.maxHp(s)}`].map(x => el('span', x)));
+  $('hud').replaceChildren(el('b', map().name), ...[`Lv ${R.lv(s)}`, fl(s.me.gold), `Libro ${R.nums(s.me).length}/${R.SLOTS}`, `PV ${s.hp}/${R.maxHp(s)}`].map(x => el('span', x)));
   $('hud').hidden = !!battle;
 }
 async function run(fn) { if (busy) return; busy = true; try { await fn(); } finally { busy = false; hud(); save(); } }
@@ -86,12 +91,13 @@ async function turn() {
   if (duel !== undefined) { const r = s.rivals[duel]; await say('Hai belle carte. Me ne basta una.', r.name); await duelWith(r); }
   await checkEnd();
 }
-async function defend({ k, sp, want }) {
-  const r = s.rivals[k], G = s.halo ? [] : R.guards(s.me); let def;
-  if (G.length) { const i = await ask(`${r.name}: «Libro! ${card(sp).name}!»\nCome rispondi?`, [...G.map(i => cardOpt(i, `x${have(i)}`)), 'Subisci'].map(o => o.info ? { ...o, info: '' } : o), { cardId: sp }); def = G[i]; }
-  else await say(`«Libro! ${card(sp).name}!»`, r.name, sp);
-  const res = R.cast(s, r, s.me, sp, want, def); await say(res.text, '', res.got); await fit();
+// Segue una magia in volo: ogni volta che arriva a te puoi rispondere, finché qualcuno non si difende più.
+async function follow(f) {
+  let x = f.next();
+  while (!x.done) { const { text, G, sp } = x.value, i = await ask(`${text}\nCome rispondi?`, [...G.map(i => ({ ...cardOpt(i, `x${have(i)}`), info: '' })), 'Subisci'], { cardId: sp }); x = f.next(G[i]); }
+  if (x.value) await say(x.value.text, '', x.value.got); return x.value;
 }
+async function defend({ k, sp, want }) { await follow(R.flight(s, s.rivals[k], s.me, sp, want)); await fit(); }
 async function checkEnd() {
   const w = R.winner(s); if (!w) return;
   if (w !== s.me) { await say(`${w.name} ha riempito tutte le ${R.SLOTS} caselle prima di te. La partita è sua.`); return restart(); }
@@ -103,11 +109,12 @@ async function checkEnd() {
   const prize = []; while (prize.length < 3) { const i = await pickCard(`Puoi portare tre carte nel mondo reale. Scegli la numero ${prize.length + 1}.`, R.nums(s.me).filter(i => !prize.includes(i))); if (i >= 0) prize.push(i); }
   await say(`Torni a casa con ${prize.map(i => card(i).name).join(', ')}. Grazie per aver giocato!`); return restart();
 }
-async function restart() { s = R.newGame(); isle(); await intro(); }
+async function restart() { s = R.newGame(); world(); await intro(); }
 async function intro() {
   await say('Vesperia ti dà il benvenuto! Hai al dito un anello e in mano un Libro vuoto. Per aprirlo premi X e di\' «Libro!».');
   await say(`Il Libro ha ${R.SLOTS} caselle numerate. Vince chi le riempie tutte per primo, ma ogni carta esiste in poche copie: «B-5» vuol dire rango B, cinque copie in tutto.`);
-  await say('Ada, vicino alla piazza, ti spiega come muoverti.');
+  if (await yes('Prima di partire: vuoi scegliere il tuo aspetto? Potrai cambiarlo quando vuoi dal Libro.')) await mirror();
+  await say('Ada, vicino alla piazza, ti spiega come muoverti. Berta, nel campo di allenamento a sud, ti insegna a combattere e a difendere le tue carte.');
 }
 async function gain(i, how = 'Hai ottenuto') { await say(`${how} ${card(i).name}!`, '', i); await fit(); await checkEnd(); }
 async function fit() {
@@ -168,7 +175,8 @@ const PLACES = {
       }
     }
   },
-  // Morca cinese: il gesto tradisce l'avversario tre volte su quattro.
+  async home() { await say(s.cured.length < R.CURES.length ? 'Bussi. Da dietro la porta si sente solo tossire.' : 'Dalla finestra aperta arriva profumo di pane e musica di fisarmonica.'); },
+  // Morra cinese: il gesto tradisce l'avversario tre volte su quattro.
   async arena() {
     const prize = R.contestPrize(s), HAND = ['Sasso', 'Carta', 'Forbici'], TELL = ['stringe forte le nocche', 'tiene il palmo ben disteso', 'muove due dita di continuo'];
     if (s.contest === R.contestNow(s)) return say(`Hai già partecipato. Il prossimo concorso comincia tra ${8 - s.turn % 8} turni.`, 'Arena');
@@ -211,7 +219,7 @@ async function rivalTalk(k) {
 }
 async function duelWith(r) {
   r.rest = s.turn + R.REST;
-  const { won, clean } = await duel(r); if (won && clean) await reveal('perfetto');
+  const won = await combat(R.rival(s, r), { r }); if (won) s.duels++; if (won && s.hp >= R.maxHp(s) * .75) await reveal('perfetto');
   const can = R.stealable(s, won ? r : s.me); if (!can.length) return say('Non c\'è nessuna carta in palio.');
   if (!won) { const i = R.pick(can); R.move(s.me, r, i); s.hp = Math.ceil(R.maxHp(s) / 2); return say(`${r.name} si prende ${card(i).name}.`, '', i); }
   let i = -1; while (i < 0) i = await pickCard(`Hai vinto! Quale carta prendi a ${r.name}?`, can, k => `${rank(k)} · ${have(k) ? 'già tua' : 'ti manca'}`);
@@ -221,6 +229,10 @@ async function talk(n) {
   if (n.k !== undefined) return rivalTalk(n.k);
   if (n.who === 'Ada') return ada();
   if (n.who === 'Lia') return lia();
+  if (n.who === 'Fosco') return fosco();
+  if (n.who === 'Berta') return berta();
+  if (n.who === 'Manichino') return dummy();
+  if (R.CURES.some(q => q.who === n.who)) return patient(n.who);
   const Q = R.QUESTS.filter(q => q.who === n.who), i = await ask(`${n.who}: "Mi serve una mano. In cambio ho carte rare."`, [...Q.map(q => ({ label: card(q.gives).name, sub: rank(q.gives), id: q.gives })), 'Saluta']); if (!Q[i]) return;
   const q = Q[i]; if (!s.known.includes(q.gives)) s.known.push(q.gives);
   const text = `${n.who}: "${q.text}"\nVuole: ${R.wants(q)}.`;
@@ -231,9 +243,10 @@ async function talk(n) {
 async function ada() {
   const tips = [
     ['Come trovo le carte?', 'Ogni carta numerata ha una sola origine: negozi, concorsi, mostri, forzieri o persone che la cambiano con altre carte. Le informazioni si comprano qui a Vesperia, oppure usa la magia Guida.'],
-    ['Come si combatte?', 'Ogni mostro ha atteggiamenti che si ripetono, e per ognuno c\'è una sola mossa giusta. Catturato, diventa una carta: rileggila nel Libro per ricordare i suoi punti deboli.'],
-    ['E i duelli?', 'Contro un altro giocatore scegliete insieme: Colpisci batte Afferra, Afferra batte Para, Para batte Colpisci. I suoi gesti aiutano, ma a volte finge, e se ripeti sempre la stessa mossa se ne accorge. Le magie da duello, in vendita a Runara, fanno danni o li parano, ma chi le usa resta scoperto. Durante il duello nessuno può rubare carte.'],
-    ['E le magie?', 'Si comprano solo a Runara, oltre la Zona Rossa. Per attaccare un giocatore devi averlo incontrato ed essere nella sua zona. Tieni sempre un Muro nel Libro: gli altri faranno lo stesso con te.'],
+    ['Come si combatte?', 'Con quattro mosse alla volta. I colpi semplici sono gratis, gli altri consumano Estro (PE), che torna un po\' a ogni turno. Se un avversario prepara un colpo forte, difenditi con Velo o fallo saltare. Un mostro sconfitto diventa una carta, che ti dice anche quale ramo teme.'],
+    ['Cos\'è l\'Estro?', `È l'energia che hai dentro. A ogni livello guadagni un punto da spendere nell'albero, nel Libro. I rami sono in cerchio: ${B.TYPES.map((x, i) => `${x} batte ${B.TYPES[(i + 1) % 6]}`).join(', ')}. Il ramo in cui investi di più è la tua indole: le sue mosse, e quelle dei rami vicini, ti riescono meglio.`],
+    ['E i duelli?', 'Chi perde cede una carta numerata. Oltre alle mosse, in duello puoi giocare le magie da combattimento, in vendita a Runara: fanno danni o li parano. Gli altri fanno lo stesso, ma un Sigillo può bloccare una loro carta prima che la giochino. Durante il duello nessuno può rubare carte.'],
+    ['E le magie?', 'Si comprano solo a Runara, oltre la Zona Rossa. Per attaccare un giocatore devi averlo incontrato ed essere nella sua zona. Tieni sempre un Muro nel Libro: gli altri faranno lo stesso. Se non vuoi che lo usino, bloccalo prima con un Sigillo.'],
     ['Cosa vuol dire materializzare?', 'Trasformi una carta nell\'oggetto vero. Una pozione ti cura, ma una carta numerata materializzata non torna più nel Libro. Alcune, però, nel posto giusto, davanti alla persona giusta o al momento giusto, fanno succedere qualcosa. Se la carta vibra, ci sei.'],
     ['Ci sono segreti?', `Ce ne sono ${R.SECRETS.length}. Nel Libro trovi un indizio per ognuno, e le descrizioni delle carte non mentono quasi mai. Guarda bene anche rocce e alberi: qualcuno luccica.`],
     ['Cosa succede alla fine?', `Con ${R.SLOTS} caselle piene comincia un quiz sulle carte. Leggile bene, non limitarti a collezionarle.`],
@@ -247,13 +260,87 @@ async function lia() {
   if (s.me.gold < R.HINT) return poor(); s.me.gold -= R.HINT; s.told.push(q.key); await say(q.how, 'Lia');
 }
 
+// Chi ha sbagliato ramo può ricominciare, a pagamento.
+async function fosco() {
+  for (let i = 0; ;) {
+    i = await ask(`Fosco: "Qui sotto l'Estro rimbomba. Se il tuo ha preso la strada sbagliata, posso farglielo dimenticare."\nHai ${fl(s.me.gold)}.`, [{ label: 'Azzera l\'albero', sub: `${R.FORGET}` }, 'Come si sceglie un ramo?', 'Saluta'], { start: i });
+    if (i === 1) await say('Guarda chi vuoi battere. Forza e Forgia reggono a lungo, Lancio e Muta colpiscono in fretta, Comando toglie le mosse agli altri. E chi completa un ramo può studiare l\'Enigma.', 'Fosco');
+    else if (i !== 0) return;
+    else if (!s.skills.length) await say('Il tuo albero è ancora vuoto. Che cosa dovrei cancellare?', 'Fosco');
+    else if (await yes(`Dimentichi ${s.skills.length} mosse e riprendi tutti i punti. Costa ${fl(R.FORGET)}. Procedi?`)) { if (R.forget(s)) await say('Ascolta l\'eco... ecco. Silenzio. Adesso puoi ricominciare.', 'Fosco'); else await poor(); }
+  }
+}
+
+/* ---------- campo di allenamento ---------- */
+// Tutto succede su una copia della partita: carte, PV ed esperienza alla fine tornano com'erano.
+async function gym(fn) { real = s; s = structuredClone(s); Object.assign(s, { hp: R.maxHp(s), halo: 0, seals: [], lock: null }); try { await fn(); } finally { s = real; real = null; } }
+const sparring = (name, type, moves, hp, more) => { const lv = R.lv(s); return B.fighter(name, lv, Math.round(hp * (1 + .07 * (lv - 1))), type, moves, { magic: 0, ...more }); };
+async function dummy() {
+  for (let i = 0; ;) {
+    i = await ask('Un manichino di paglia. Sembra che ti stia aspettando.', [{ label: 'Prova le tue mosse', sub: 'sta fermo' }, { label: 'Prova una mossa nuova', sub: 'dall\'albero' }, { label: 'Allenati sul serio', sub: 'risponde' }, 'Lascia stare'], { start: i }); if (i < 0 || i > 2) return;
+    let k; if (i === 1) { const L = B.TREE.flat(); k = L[await ask('', L.map(m => ({ label: m.name, tint: TINT[m.type], info: about(m) })), { cols: 3 })]; if (!k) continue; }
+    await gym(async () => { if (k) { s.moves = [k.name, ...s.moves.filter(x => x !== k.name).slice(0, 3)]; if (!s.skills.includes(k.name)) s.skills = [...s.skills, k.name]; } await combat(sparring('Manichino', null, [B.MOVES.Colpo, B.MOVES.Velo, STRAW], 60, { still: i < 2 })); });
+  }
+}
+const STRAW = { name: 'Testata di paglia', type: null, cost: 0, power: 8, fx: 'charge' };
+async function berta() {
+  for (let i = 0; ;) {
+    i = await ask('Berta: "Qui si impara senza perdere niente: le carte te le presto io. Da dove cominciamo?"', ['Come si combatte', 'Rubare e difendersi', { label: 'Duello di prova', sub: 'le tue mosse' }, 'Saluta'], { start: i }); if (i < 0 || i > 2) return;
+    await gym([fightLesson, theftLesson, async () => { const r = { name: 'Berta', cards: { [R.id('Saetta')]: 1, [R.SCUDO]: 1, [R.RIFLESSO]: 1 } }, won = await combat(sparring('Berta', 2, ['Colpo', 'Velo', 'Spillo', 'Raffica'].map(k => B.MOVES[k]), 22, { magic: .25 }), { r }); if (won !== null) await say(won ? 'Bel colpo! Là fuori adesso mi preoccuperei per gli altri.' : 'Ci sei quasi. Riprova quando vuoi, qui non costa niente.', 'Berta'); }][i]);
+  }
+}
+async function fightLesson() {
+  const r = { name: 'Berta', cards: { [R.RIFLESSO]: 1 } }, W = R.WAIT;
+  Object.assign(s, { moves: ['Colpo', 'Velo', 'Sfera'], skills: ['Sfera'] }); s.me.cards = { [R.id('Saetta')]: 1, [R.SIGILLO]: 1, [R.POTION]: 1 };
+  const won = await combat(sparring('Berta', 2, [B.MOVES.Colpo, B.MOVES.Spillo], 42), { r, coach: [
+    ['A ogni turno scegliamo una mossa a testa. Colpo è semplice e non costa niente. Colpiscimi, non mi offendo.', W, 'Colpo'],
+    ['Le altre mosse consumano Estro, i PE sotto la tua barra: un po\' torna a ogni turno. Sfera appartiene al ramo Lancio, che batte il mio, Comando. Farà molto più male.', { name: 'Pugno pesante', type: 2, cost: 0, power: 9, fx: 'charge' }, 'Sfera'],
+    ['Hai letto? Sto preparando un colpo forte, e arriva adesso. Usa Velo: subisci un terzo del danno e recuperi Estro.', null, 'Velo'],
+    ['In duello si giocano anche le carte. Io ho in mano un Riflesso, che ti rimanderebbe la prossima magia. Bloccalo prima che lo usi: Magia, poi Sigillo.', W, 'Sigillo'],
+    ['Ora il mio Riflesso non funziona più. Apri di nuovo Magia e lancia Saetta. Ricorda: il Sigillo non si può usare due volte di fila.', R.asMove(R.RIFLESSO), 'Saetta'],
+    ['Adesso fai da te. Se ti serve, hai anche una pozione.', B.MOVES.Colpo],
+  ] });
+  if (won !== null) await say(`${won ? 'Hai capito tutto.' : 'Non importa chi vince, importa aver capito.'} Nei duelli veri chi perde cede una carta numerata, quindi arrivaci con tutti i PV: la fontana qui sopra è gratis.`, 'Berta');
+}
+async function theftLesson() {
+  const r = { name: 'Berta', cards: { 0: 1, 4: 1, 12: 1 } }; s.me.cards = { [R.COLPO]: 1, 7: 1, 9: 1 };
+  await say('Con le magie d\'attacco puoi prendere le carte agli altri. Serve essere nella stessa zona: parli con un giocatore e scegli «Usa una magia». Provale su di me.', 'Berta');
+  const want = await pickCard('Colpo Grosso prende la carta che vuoi. Quale scegli?', R.nums(r)); await follow(R.flight(s, s.me, r, R.COLPO, want < 0 ? undefined : want));
+  await say('Ecco, l\'hai fatta tua. Però anche gli altri possono farlo a te. Ti do un Muro, che annulla una magia: adesso ti attacco io.', 'Berta');
+  s.me.cards[R.MURO] = 1; r.cards[R.SCIPPO] = 1; const n = R.nums(s.me).length; await follow(R.flight(s, r, s.me, R.SCIPPO));
+  await say(`${R.nums(s.me).length === n ? 'Perfetto, non ho preso niente.' : 'Visto? Se subisci, la carta se ne va.'} Rimbalzo invece rimanda la magia a chi l'ha lanciata. E chi se la vede tornare può rispondere ancora, con un Muro o un altro Rimbalzo, finché uno dei due non ha più difese.`, 'Berta');
+  Object.assign(s.me.cards, { [R.SCIPPO]: 1, [R.MURO]: 1, [R.RIMBALZO]: 2 }); r.cards[R.RIMBALZO] = 2; delete r.cards[R.MURO];
+  await say('Proviamo. Lanciami questo Scippo: io ho due Rimbalzi, tu due Rimbalzi e un Muro.', 'Berta', R.SCIPPO); await follow(R.flight(s, s.me, r, R.SCIPPO));
+  await say('Tutto qui. Tieni sempre una difesa nel Libro. Con un Sigillo puoi bloccare quella di un altro prima di attaccarlo, e Aureola e Cassaforte ti proteggono anche quando sei distratto.', 'Berta');
+}
+
+/* ---------- Valfioca ---------- */
+async function beg(text, who) {
+  const G = [50, 200, 500], n = G[await ask(`${text}\nHai ${fl(s.me.gold)}.`, [...G.map(n => ({ label: 'Dai', sub: fl(n) })), 'Non ora'])]; if (!n) return;
+  if (s.me.gold < n) return poor(); s.me.gold -= n; s.alms += n; hud();
+  if (s.alms < R.ALMS) return say(R.pick(['Grazie, grazie! Corriamo a comprare lo sciroppo.', 'Che cuore grande! Con questi arriviamo a domani.', 'Grazie! Il dottore dice che con altri soldi, forse...']), who);
+  await say(`Hai dato ${fl(s.alms)}, e a Valfioca tossiscono tutti come prima. Un silenzio imbarazzato, poi qualcuno parla.`);
+  await say('Sei stato troppo buono con noi per non dirti la verità. Le medicine non servono: è il denaro che non ci guarisce. Ma da quando siamo malati ognuno di noi fa sempre lo stesso sogno, dove qualcuno apre un Libro e una carta diventa vera, proprio davanti a noi. Vieni a chiederci che cosa sogniamo.', 'Tilde');
+}
+async function patient(who) {
+  const q = R.CURES.find(q => q.who === who);
+  if (s.cured.includes(who)) return say(q.thanks, who);
+  if (s.alms >= R.ALMS) return say(`${q.sick}\n${q.hint}`, who);
+  await beg(`${who}: ${q.sick}\n${who === 'Pino' ? '(Ti mostra il cappello vuoto.)' : 'Mi aiuti con le medicine?'}`, who);
+}
+async function treat(k, q) {
+  const got = R.heal(s, q); await say(`${card(k).name} diventa vera davanti a ${q.who}. Il male se ne va, piano, come neve al sole.`, '', k); await say(q.thanks, q.who);
+  if (got !== null) await gain(got, `${q.who} ti regala`); else await say(`La carta che voleva darti è esaurita: ricevi 800 fiorini.`);
+  if (s.cured.length === R.CURES.length) await reveal('valfioca');
+}
+
 /* ---------- segreti ---------- */
 const front = () => { const [, dx, dy] = Object.values(DIR).find(d => d[0] === dir); return [s.x + dx, s.y + dy]; };
 const personAt = (x, y) => people().find(n => n.x === x && n.y === y);
 const around = () => { const [x, y] = front(), n = personAt(x, y); return { map: s.map, here: map().cells[s.y][s.x], cell: map().cells[y]?.[x], door: doorAt(x, y)?.act, who: n?.who, k: n?.k, hour: new Date().getHours() }; };
 async function reveal(q, c) {
   if (typeof q === 'string') q = R.SECRETS.find(x => x.key === q); if (s.secrets.includes(q.key)) return;
-  const { text, got, horde } = R.discover(s, q, c); isle(); await say(text, 'Segreto'); toast(`Segreto ${s.secrets.length} di ${R.SECRETS.length}: ${q.name}`);
+  const { text, got, horde } = R.discover(s, q, c); world(); await say(text, 'Segreto'); toast(`Segreto ${s.secrets.length} di ${R.SECRETS.length}: ${q.name}`);
   for (const i of got) await gain(i);
   if (!horde) return;
   let m; for (let n = 0; n < 3; n++) if (!await hunt(m = R.MOBS[R.pick(map().mobs)])) return;
@@ -267,13 +354,56 @@ async function secrets() {
 async function book() {
   for (let i = 0; ;) {
     const who = s.met.map(k => s.rivals[k]);
-    i = await ask(`Libro!\nCaselle piene ${R.nums(s.me).length}/${R.SLOTS}${s.halo ? ` · Aureola ${s.halo}` : ''}`, [{ label: 'Caselle numerate', sub: `${R.nums(s.me).length}/${R.SLOTS}` }, { label: 'Caselle libere', sub: `${R.freeUsed(s.me)}/${R.room(s)}` }, { label: 'Giocatori', sub: `${who.length}/${s.rivals.length}` }, { label: 'Segreti', sub: `${s.secrets.length}/${R.SECRETS.length}` }, 'Nuova partita', 'Chiudi'], { start: i });
+    i = await ask(`Libro!\nCaselle piene ${R.nums(s.me).length}/${R.SLOTS}${s.halo ? ` · Aureola ${s.halo}` : ''}`, [{ label: 'Caselle numerate', sub: `${R.nums(s.me).length}/${R.SLOTS}` }, { label: 'Caselle libere', sub: `${R.freeUsed(s.me)}/${R.room(s)}` }, { label: 'Giocatori', sub: `${who.length}/${s.rivals.length}` }, { label: 'Estro', sub: `Lv ${R.lv(s)}${spare() ? ` · ${spare()} pt` : ''}` }, { label: 'Segreti', sub: `${s.secrets.length}/${R.SECRETS.length}` }, 'Aspetto', 'Nuova partita', 'Chiudi'], { start: i });
     if (i === 0) { if (await pages()) return; }
     else if (i === 1) { if (await loosePage()) return; }
     else if (i === 2) await say(`${R.ranking(s).map(a => a === s.me || who.includes(a) ? `${a.name} ${R.nums(a).length}${a === s.me ? '' : ` (${MAPS[a.map].name})`}` : `??? ${R.nums(a).length}`).join(' · ')}`, 'Classifica');
-    else if (i === 3) await secrets();
-    else if (i === 4) { if (await ask('Vuoi cancellare questa partita e ricominciare?', ['No', 'Sì']) === 1) return restart(); }
+    else if (i === 3) { if (await estro()) return; }
+    else if (i === 4) await secrets();
+    else if (i === 5) await mirror();
+    else if (i === 6) { if (await ask('Vuoi cancellare questa partita e ricominciare?', ['No', 'Sì']) === 1) return restart(); }
     else return;
+  }
+}
+const spare = () => B.points(R.lv(s), s.skills);
+const TINT = ['#e4593f', '#f2a02c', '#4aa35c', '#7a5bc4', '#3f7fd6', '#e0609a'];
+const about = m => `${m.name} · ${m.type === null ? 'nessun ramo' : B.TYPES[m.type]}${m.cost ? ` · ${m.cost} PE` : ''}${m.power ? ` · potenza ${m.power}${m.fx === 'multi' ? ' a colpo' : ''}` : ''}\n${m.desc}`;
+// L'albero, e le quattro mosse da portare in battaglia. Restituisce true se si è scoperto un segreto.
+async function estro() {
+  for (let at = 0, now = 0; ;) {
+    const { lv, xp, next } = B.level(s.xp), own = B.nature(s.skills), tabs = { names: ['Albero', 'Mosse'], now }, known = B.knows(lv, s.skills);
+    const L = now ? known.map(k => B.MOVES[k]) : B.TREE.flat(), got = m => (now ? s.moves : s.skills).includes(m.name), head = `Livello ${lv}${next ? ` (${xp}/${next})` : ''} · Punti ${spare()} · Indole ${own === null ? 'nessuna' : B.TYPES[own]}`;
+    at = await ask('', L.map(m => { const no = !now && !got(m) && B.lacks(lv, s.skills, m); return { label: m.name, sub: got(m) ? '✓' : now ? '' : `${m.tier + 1} pt`, tint: TINT[m.type], cls: got(m) ? 'got' : no ? 'off' : '', info: `${now ? `Mosse pronte ${s.moves.length}/${B.SLOTS}` : head}\n${about(m)}${no ? `\n${no}` : ''}` }; }), { cols: now ? 2 : 3, start: at, tabs });
+    if (at < 0) return false; if (at >= 100) { now = at - 100; at = 0; continue; }
+    const m = L[at], i = s.moves.indexOf(m.name);
+    if (now) {
+      if (i >= 0) { if (s.moves.length > 1) s.moves.splice(i, 1); else await say('Almeno una mossa ti serve.'); }
+      else await equip(m.name);
+      save();
+    } else if (!got(m)) {
+      const no = B.lacks(lv, s.skills, m); if (no) { await say(no); continue; }
+      if (!await yes(`${about(m)}\nLa impari per ${m.tier ? `${m.tier + 1} punti` : '1 punto'}?`)) continue;
+      s.skills.push(m.name); await learned(m.name); if (B.TREE[m.type].every(got) && !s.secrets.includes('ramo')) { await reveal('ramo'); return true; }
+    }
+  }
+}
+async function learned(k) {
+  if (s.moves.length < B.SLOTS) await say(`Hai imparato ${k}!`);
+  await equip(k, `Hai imparato ${k}! Puoi portare in battaglia ${B.SLOTS} mosse. `);
+}
+async function equip(k, note = '') {
+  if (s.moves.length < B.SLOTS) return s.moves.push(k);
+  const j = await ask(`${note}Quale lasci per ${k}?`, [...s.moves.map(k => ({ label: k, info: about(B.MOVES[k]) })), 'Nessuna'], { start: B.SLOTS }); if (s.moves[j]) s.moves[j] = k;
+}
+// Lo specchio: ogni pressione passa alla scelta successiva.
+async function mirror() {
+  for (let at = 0; ;) {
+    const L = WARDROBE.filter(([k]) => k !== 'hatColor' || PEOPLE.me.hat), now = ([k, , C]) => Math.max(0, C.findIndex(c => c[1] === PEOPLE.me[k])), c = document.createElement('canvas'), q = c.getContext('2d');
+    c.width = 300; c.height = 430; q.fillStyle = '#bfe6f3'; q.fillRect(0, 0, 300, 430); q.drawImage(personSheet('me', 'down', 0, 14), 30, -28, 240, 396); ['left', 'up', 'right'].forEach((d, i) => q.drawImage(personSheet('me', d, 0, 8), 22 + i * 90, 318, 76, 125));
+    at = await ask('Lo specchio ti guarda. Tocca una voce per cambiarla.', [...L.map(w => ({ label: w[1], sub: w[2][now(w)][0] })), 'Torna come all\'inizio', 'Fatto'], { start: at, cardId: c });
+    if (at < 0 || at > L.length) return save();
+    if (at === L.length) s.look = {}; else s.look[L[at][0]] = (now(L[at]) + 1) % L[at][2].length;
+    world();
   }
 }
 async function pages() {
@@ -288,8 +418,9 @@ async function pages() {
 }
 // Restituisce true se si è scoperto un segreto: il Libro si chiude per mostrare cosa è cambiato.
 async function useItem(k) {
-  const c = around(), q = R.secretFor(s, k, c), left = have(k) - 1;
-  if (k < R.SLOTS && !await yes(`${q ? 'La carta vibra tra le tue dita. ' : ''}${left ? `Ne materializzi una? Te ne ${left > 1 ? `resteranno ${left}` : 'resterà una'}.` : `Materializzata, ${card(k).name} lascia il Libro per sempre. Continui?`}`, k)) return false;
+  const c = around(), sick = R.cureFor(s, k, c), q = !sick && R.secretFor(s, k, c), left = have(k) - 1;
+  if (k < R.SLOTS && !await yes(`${q || sick ? 'La carta vibra tra le tue dita. ' : ''}${left ? `Ne materializzi una? Te ne ${left > 1 ? `resteranno ${left}` : 'resterà una'}.` : `Materializzata, ${card(k).name} lascia il Libro per sempre. Continui?`}`, k)) return false;
+  if (sick) { await treat(k, sick); return true; }
   if (!q) { await say(R.materialize(s, k)); return false; }
   if (q.key === 'stella') { c.wish = await pickCard('La stella ti ascolta. Quale carta desideri?', R.CARDS.map((_, i) => i).filter(i => i < R.SLOTS && i !== k && R.free(s, i)), i => `${rank(i)} · ${have(i) ? 'già tua' : 'ti manca'}`); if (c.wish < 0) return false; }
   await reveal(q, c); return true;
@@ -310,11 +441,18 @@ async function castFromBook(k) {
   const go = (m, x, y) => { spend(); Object.assign(s, { map: m, x, y }); };
   if (R.isAttack(k)) {
     const here = met.filter(r => r.map === s.map), none = 'Qui non c\'è nessun giocatore che conosci.';
-    if (k === R.GABELLA) { if (!here.length) await say(none); else { for (const r of R.levy(s, here)) await say(r.text, '', r.got); await fit(); await checkEnd(); } return false; }
+    if (k === R.GABELLA) { if (!here.length) await say(none); else { for (const f of R.levy(s, here)) await follow(f); await fit(); await checkEnd(); } return false; }
     const r = await who('Su chi?', here, none); if (r) await attack(k, r); return false;
   }
   if (k === R.MURO || k === R.RIMBALZO) { await say('Tienila nel Libro: potrai usarla quando qualcuno ti attacca.'); return false; }
   if (card(k).type === 'duel') { await say('Si usa durante i duelli con gli altri giocatori.'); return false; }
+  if (k === R.SIGILLO) {
+    if (s.lock) { await say(`Hai già bloccato ${card(s.lock.i).name} di ${s.rivals[s.lock.k].name}. Prima di un altro Sigillo usa una magia su quel giocatore, o sfidalo.`); return false; }
+    const r = await who('A chi blocchi una carta?', met.filter(r => r.map === s.map), 'Qui non c\'è nessun giocatore che conosci.'); if (!r) return false;
+    const i = await pickCard(`Quale carta di ${r.name} blocchi?`, R.plain(r), i => `x${r.cards[i]}`);
+    if (i >= 0 && R.seal(s, s.rivals.indexOf(r), i)) await say(`La carta ${card(i).name} di ${r.name} è bloccata: non potrà giocarla contro la tua prossima magia, né nel prossimo duello.`, '', i);
+    return false;
+  }
   if (k === R.AUREOLA) { spend(); s.halo += 5; await say(`L'Aureola ti protegge dalle prossime ${s.halo} magie.`); }
   if (k === R.CASSAFORTE) {
     const P = [0, 1, 2, 3].filter(p => !s.seals.includes(p)), i = await ask('Quali caselle chiudi in Cassaforte?', P.map(p => `${R.code(p * 10)}–${R.code(p * 10 + 9)}`));
@@ -327,68 +465,65 @@ async function castFromBook(k) {
   if (k === R.COPIA) { const i = await pickCard('Quale carta copi?', R.nums(s.me).filter(i => R.free(s, i))); if (i >= 0) { spend(); R.give(s, s.me, i); await gain(i, 'Hai copiato'); } }
   return false;
 }
-const LAND = { vesperia: [11, 9], runara: [10, 9], porto: [9, 9] };
+const LAND = { vesperia: [11, 9], runara: [10, 9], porto: [9, 9], valfioca: [9, 7] };
 async function attack(k, r) {
-  if (k === R.GABELLA) { for (const x of R.levy(s, [r])) await say(x.text, '', x.got); }
+  if (k === R.GABELLA) { for (const f of R.levy(s, [r])) await follow(f); }
   else {
     let want; if (k === R.COLPO) { want = await pickCard(`Quale carta vuoi da ${r.name}?`, R.nums(r), i => `${rank(i)} · ${have(i) ? 'già tua' : 'ti manca'}`); if (want < 0) return; }
-    const res = R.cast(s, s.me, r, k, want); await say(res.text, '', res.got);
+    await follow(R.flight(s, s.me, r, k, want));
   }
   await fit(); await checkEnd();
 }
 
-/* ---------- scontro: true vinto, false perso, null fuga ---------- */
+/* ---------- scontri: le regole sono in battle.js ---------- */
 function bars() {
-  const box = (e, name, n, max) => { const i = el('i', '', n / max < .3 ? 'low' : ''), d = el('div', '', 'bar'); i.style.width = `${n / max * 100}%`; d.append(i); e.replaceChildren(name, d); e.hidden = false; };
-  box($('foe'), battle.m.name, battle.left, battle.m.hits); box($('hero'), `Tu  ${s.hp}/${R.maxHp(s)}`, s.hp, R.maxHp(s));
+  const { A, F } = battle, line = (n, max, cls) => { const i = el('i', '', n / max < .3 ? 'low' : ''), d = el('div', '', `bar ${cls}`); i.style.width = `${n / max * 100}%`; d.append(i); return d; };
+  const box = (e, x, name, more = []) => { e.replaceChildren(el('span', name), line(x.hp, x.max, ''), ...more, el('small', B.status(x))); e.hidden = false; };
+  box($('foe'), F, `${F.name} Lv ${F.lv}${F.type === null ? '' : ` · ${B.TYPES[F.type]}`}`); box($('hero'), A, `Lv ${A.lv} · PV ${A.hp}/${A.max} · PE ${A.pe}`, [line(A.pe, A.maxPe, 'pe')]);
 }
-const enter = m => { battle = { m, left: m.hits, hit: 0, hurt: 0 }; $('screen').classList.add('battle'); hud(); bars(); };
 const leave = () => { battle = null; $('foe').hidden = $('hero').hidden = true; $('screen').classList.remove('battle'); };
-async function fight(m, boss) {
-  enter(m);
-  let i = 0, note = `${m.name} ti sbarra la strada!`, last;
-  try {
-    while (battle.left) {
-      const now = R.pick(m.tells.filter(t => t !== last || m.tells.length < 2)); last = now;
-      for (; ;) {
-        i = await ask(`${note}\n${now[0]}`, [...R.MOVES, { label: 'Pozione', sub: `x${have(R.POTION)}` }, 'Fuggi'], { cols: 2, start: i });
-        if (i < 0) i = 0; else if (i !== 4) break; else note = have(R.POTION) ? R.materialize(s, R.POTION) : 'Non hai pozioni.'; bars();
-      }
-      if (i === 5 && !boss && Math.random() < .7) { await say('Sei fuggito.'); return null; }
-      if (i === now[1]) { battle.left--; battle.hit = performance.now(); note = 'Mossa giusta!'; }
-      else { const d = m.atk + Math.floor(Math.random() * 3); s.hp = Math.max(0, s.hp - d); battle.hurt = performance.now(); note = `${i === 5 ? 'Non riesci a fuggire' : 'Mossa sbagliata'}: perdi ${d} PV.`; }
-      bars();
-      if (!s.hp) {
-        const n = R.faint(s); await say(`${note} Ti risvegli a Vesperia${n ? `: hai perso ${n} carte dalle caselle libere` : ''}.`); return false;
-      }
-    }
-    await say(`${m.name} è sconfitto!`); return true;
-  } finally { leave(); }
+// Le magie che si possono giocare adesso contro r. Il Sigillo blocca una delle sue, mai due volte di fila.
+async function magic(r, A, F) {
+  const theirs = R.hand(r).filter(i => i !== F.lock), H = [...R.hand(s.me), ...(have(R.SIGILLO) && theirs.length && A.last?.fx !== 'seal' ? [R.SIGILLO] : [])]; if (!H.length) { await say('Non hai magie da giocare: si comprano a Runara.'); return null; }
+  const k = H[await ask('', H.map(k => cardOpt(k, `x${have(k)}`)))]; if (k !== R.SIGILLO) return k === undefined ? null : R.asMove(k);
+  const i = await pickCard(`Quale carta di ${r.name} blocchi?`, theirs, i => `x${r.cards[i]}`); return i < 0 ? null : { ...R.asMove(k), fx: 'seal', lock: i, what: card(i).name };
 }
-// Duello con un altro giocatore. clean: non si è perso nemmeno un PV. Le regole sono in rules.js.
-async function duel(r) {
-  const seen = []; enter({ name: r.name, hits: R.duelPv(s, r) });
-  let i = 0, note = `${r.name} alza la guardia. Occhio: a volte finge.`, last = {}, drunk = false, clean = true;
+// true vinto, false perso, null fuga. r è l'altro giocatore, se è un duello: solo lì si giocano le magie, e non si scappa.
+// coach: una lezione, turno per turno [spiegazione, mossa dell'avversario, mossa richiesta].
+async function combat(F, { boss, r, coach = [] } = {}) {
+  const A = R.you(s); battle = { A, F, t: -9999 }; $('screen').classList.add('battle'); hud();
+  let at = 0, drunk = false, note = F.still ? 'Non si muove. Colpiscilo quanto vuoi.' : r || real ? `${F.name} si mette in guardia.` : `${F.name} ti sbarra la strada!`;
   try {
-    for (; ;) {
-      const foe = last.ices ? { move: null, tell: `${r.name} non può muoversi!` } : R.foeTurn(r, seen); let me = null;
-      if (last.iced) await say(`${note}\nSalti una mossa.`);
-      else while (me === null) {
-        const H = R.hand(s.me); i = await ask(`${note}\n${foe.tell}`, [...R.STANCE.map((x, k) => ({ label: x, sub: `batte ${R.STANCE[(k + 2) % 3]}` })), { label: 'Magia', sub: `x${H.reduce((n, k) => n + have(k), 0)}` }, { label: 'Pozione', sub: `x${have(R.POTION)}` }], { start: i });
-        if (i < 0) i = 0; else if (i < 3) seen.push(me = i);
-        else if (i === 3) { if (!H.length) note = 'Non hai magie da duello: si comprano a Runara.'; else me = H[await ask('', H.map(k => cardOpt(k, `x${have(k)}`)))] ?? null; }
-        else if (drunk || !have(R.POTION)) note = drunk ? 'Una sola pozione per duello.' : 'Non hai pozioni.'; else { drunk = true; me = R.POTION; }
+    for (let n = 0; ; n++) {
+      const [teach, plan, must] = coach[n] ?? [], foe = F.st.stun || F.still ? null : F.load ?? plan ?? B.think(F, A, r ? R.hand(r).map(R.asMove) : [], F.magic), tip = foe && (r?.sincere || A.st.eye) ? `\nSta per usare ${foe.name}.` : ''; let me = null, first = ''; bars();
+      if (teach) { await say(note); await say(teach, 'Berta'); note = must ? `Scegli ${R.CARDS.some(c => c.name === must) ? `Magia, poi ${must}` : must}.` : 'Tocca a te.'; }
+      if (A.st.stun) await say(`${note}\nNon riesci a muoverti!`);
+      else while (!me) {
+        // Senza un attacco che si possa usare adesso, Colpo c'è sempre.
+        const M = A.moves.some(m => m.power && !B.blocked(A, m)) ? A.moves : [...A.moves, B.MOVES.Colpo];
+        const more = [...(r ? [['Magia', `x${R.hand(s.me).reduce((n, k) => n + have(k), 0) + have(R.SIGILLO)}`, 'Gioca una carta da combattimento.']] : []), ['Pozione', `x${have(R.POTION)}`, `Recuperi PV, ma usi il turno.${r ? ' Una sola per duello.' : ''}`], ...(real ? [['Basta così', '', 'Finisci l\'allenamento.']] : r ? [] : [['Fuggi', '', 'Di solito funziona. Di solito.']])];
+        at = await ask(note + tip, [...M.map(m => { const v = B.versus(m.type, F.type); return { label: m.name, sub: m.cost ? `${m.cost} PE` : '', tint: TINT[m.type], cls: B.blocked(A, m) ? 'off' : '', info: about(m) + (m.power && v !== 1 ? `\n${v > 1 ? 'Efficace' : 'Poco efficace'} contro ${B.TYPES[F.type]}.` : '') }; }), ...more.map(([label, sub, info]) => ({ label, sub, info }))], { cols: 2, start: at });
+        if (at < 0) { at = 0; continue; } const what = more[at - M.length]?.[0];
+        if (!what) { const no = B.blocked(A, M[at]); if (no) note = no; else me = M[at]; }
+        else if (what === 'Magia') me = await magic(r, A, F);
+        else if (what === 'Pozione') { if (!have(R.POTION) || (r && drunk)) note = r && drunk ? 'Una sola pozione per duello.' : 'Non hai pozioni.'; else { drunk = true; first = `Bevi una pozione. ${R.materialize(s, R.POTION)}`; A.hp = s.hp; me = R.WAIT; } }
+        else { if (real) return null; if (!boss && Math.random() < .7) { await say('Sei fuggito.'); return null; } first = 'Non riesci a fuggire!'; me = R.WAIT; }
+        if (me && must && me.name !== must) { me = null; note = `Per ora prova con ${must}.`; }
       }
-      last = R.clash(s, r, me, foe.move); note = last.text; const t = performance.now();
-      s.hp = Math.max(0, s.hp - last.lose); battle.left = Math.max(0, battle.left - last.deal); if (last.deal) battle.hit = t; if (last.lose) { battle.hurt = t; clean = false; }
-      battle.cast = [me, foe.move].map(k => k > 2 ? k : null); battle.t = t; bars();
-      if (!battle.left) { s.hp = Math.max(1, s.hp); await say(`${note}\n${r.name} si arrende!`); return { won: true, clean }; }
-      if (!s.hp) { await say(`${note}\nHai perso il duello.`); return { won: false }; }
+      note = [first, ...B.round(A, F, me, foe)].filter(Boolean).join('\n'); s.hp = Math.max(F.hp ? 0 : 1, A.hp);
+      const played = [[A, me, s.me], [F, foe, r]].map(([x, m, who]) => { if (m?.card === undefined || x.last !== m) return null; R.take(who, m.card); return m.card; });
+      battle.cast = played; battle.t = performance.now(); battle.hits = [A.hit, F.hit]; bars();
+      if (!F.hp) { await say(`${note}\n${F.name === 'Manichino' ? 'Il manichino va in pezzi, poi si rimette in piedi da solo.' : `${F.name} ${r ? 'si arrende!' : 'è sconfitto!'}`}`); if (!real) await grow(F, !!r); return true; }
+      if (!A.hp) { const n = r || real ? 0 : R.faint(s); await say(`${note}\n${real ? 'Per fortuna era solo un allenamento.' : r ? 'Hai perso il duello.' : `Ti risvegli a Vesperia${n ? `: hai perso ${n} carte dalle caselle libere` : ''}.`}`); return false; }
     }
-  } finally { leave(); }
+  } finally { leave(); if (r && R.locked(s, r) !== undefined) s.lock = null; }
+}
+async function grow(F, duel) {
+  const was = s.xp, up = R.gainXp(s, F, duel); toast(`+${s.xp - was} esperienza`); if (!up) return;
+  await say(`Livello ${up.lv}! Hai di nuovo tutti i PV, e un punto da spendere nell'albero: Libro, Estro.`); for (const k of up.moves) await learned(k);
 }
 async function hunt(m, boss) {
-  if (!await fight(m, boss)) return false;
+  if (!await combat(R.wild(m), { boss })) return false;
   const got = R.capture(s, m); if (boss && !got.length) await say('La sua carta è esaurita: trovi 800 fiorini.');
   for (const i of got) await gain(i, i < R.SLOTS ? 'Ha lasciato' : 'Il mostro diventa una carta:'); return true;
 }
@@ -400,7 +535,7 @@ const RIVAL_NPC = R.RIVALS.map(() => ({ dir: 'down' }));
 const doorAt = (x, y) => map().houses.find(h => y === h.y + h.h - 1 && x === h.x + Math.floor(h.w / 2));
 const chestAt = (x, y, m = s.map) => { const c = MAPS[m].chest; return !!c && c[0] === x && c[1] === y && s.turn >= (s.chests[m] || 0); };
 const bossAt = (x, y, m = s.map) => { const b = MAPS[m].boss; return !!b && b[0] === x && b[1] === y && s.turn >= (s.boss[m] || 0); };
-const solid = (x, y, m = s.map) => { const M = MAPS[m], c = M.cells[y]?.[x], exit = M.exits.some(e => e[0] === x && e[1] === y); return (!exit && (!c || 'T#wo'.includes(c))) || M.houses.some(h => x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) || people(m).some(n => n.x === x && n.y === y) || chestAt(x, y, m) || bossAt(x, y, m); };
+const solid = (x, y, m = s.map) => { const M = MAPS[m], c = M.cells[y]?.[x], exit = M.exits.some(e => e[0] === x && e[1] === y); return (!exit && (!c || 'T#wo='.includes(c))) || M.houses.some(h => x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) || people(m).some(n => n.x === x && n.y === y) || chestAt(x, y, m) || bossAt(x, y, m); };
 const OPP = { up: 'down', down: 'up', left: 'right', right: 'left' };
 function act() {
   const [x, y] = front(), n = personAt(x, y), h = doorAt(x, y), q = R.glints(s).find(q => q.at[1] === x && q.at[2] === y);
@@ -416,7 +551,7 @@ function act() {
 }
 function arrive() {
   const e = map().exits.find(e => e[0] === s.x && e[1] === s.y);
-  if (e) { [, , s.map, s.x, s.y] = e; pet = null; if (LAND[s.map] && !s.visited.includes(s.map)) s.visited.push(s.map); hud(); save(); toast(map().name); return; }
+  if (e) { [, , s.map, s.x, s.y] = e; pet = null; if (LAND[s.map] && !s.visited.includes(s.map)) s.visited.push(s.map); hud(); save(); toast(map().name); if (s.map === 'valfioca' && s.alms < R.ALMS && s.cured.length < R.CURES.length) run(() => beg('Appena entri ti circondano, pallidi e infreddoliti. «Siamo tutti malati! Ci servono soldi per le medicine. Qualche fiorino, per favore...»')); return; }
   const due = ++steps % 40 === 0;
   if ('re'.includes(map().cells[s.y][s.x]) && Math.random() < .12) run(async () => { await hunt(R.MOBS[R.pick(map().mobs)]); await turn(); });
   else if (due) run(turn);
@@ -430,7 +565,8 @@ function update(t) {
   if (!solid(s.x + dx, s.y + dy)) { pet = { fx: pet?.x ?? s.x, fy: pet?.y ?? s.y, x: s.x, y: s.y }; walk = { t, fx: s.x, fy: s.y }; s.x += dx; s.y += dy; }
 }
 let scene = null, pet = null;
-const isle = () => { openIsle(s.secrets.includes('isola')); scene = null; }, look = () => s.secrets.includes('ritratto') ? 'me2' : 'me';
+// Rimette il mondo d'accordo con la partita: passerella dell'isola e aspetto di chi gioca.
+const world = () => { openIsle(s.secrets.includes('isola')); dress(s.look, s.secrets.includes('ritratto')); scene = null; };
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 function drawMap(t) {
   const m = map(), W = m.cells[0].length * T, H = m.cells.length * T, k = walk ? Math.min(1, (t - walk.t) / 170) : 1;
@@ -441,26 +577,35 @@ function drawMap(t) {
   g.strokeStyle = '#ffffffb0'; g.lineWidth = 1; g.lineCap = 'round';
   for (const [x, y, p] of scene.water) { const a = still ? 1 : .5 + .5 * Math.sin(t / 900 + p), l = 3 + 4 * a; g.beginPath(); g.moveTo(x - cx, y - cy); g.quadraticCurveTo(x - cx + l / 2, y - cy - 1.6, x - cx + l, y - cy); g.stroke(); }
   const man = (name, d, f, x, y) => ({ img: personSheet(name, d, f), x: x - 2, y: y - 17, w: 20, h: 33, base: y + 15, man: true }), list = scene.things.filter(o => o.x < cx + 240 && o.x + o.w > cx && o.y < cy + 160 && o.y + o.h > cy);
+  const figure = (who, d, x, y, z) => MOB_ART[who] ? { img: mobSheet(who, 4), x: x * T + 8 - z / 2, y: y * T + 15 - z, w: z, h: z, base: y * T + 15 } : man(who, d, 0, x * T, y * T);
   if (m.chest && chestAt(...m.chest)) { const [x, y] = m.chest; list.push({ img: chest(), x: x * T - 2, y: y * T - 3, w: 20, h: 20, base: y * T + 15 }); }
-  if (m.boss && bossAt(m.boss[0], m.boss[1])) { const [x, y, who] = m.boss; list.push(MOB_ART[who] ? { img: mobSheet(who, 4), x: x * T - 9, y: y * T - 19, w: 34, h: 34, base: y * T + 15 } : man(who, 'left', 0, x * T, y * T)); }
-  people().forEach(n => list.push(man(n.who, n.dir, 0, n.x * T, n.y * T)));
-  list.push(man(look(), dir, walk ? 1 + (s.x + s.y & 1) : 0, px, py));
+  if (m.boss && bossAt(m.boss[0], m.boss[1])) { const [x, y, who] = m.boss; list.push(figure(who, 'left', x, y, 34)); }
+  people().forEach(n => list.push(figure(n.who, n.dir, n.x, n.y, 26)));
+  list.push(man('me', dir, walk ? 1 + (s.x + s.y & 1) : 0, px, py));
   if (pet && s.secrets.includes('luna')) list.push({ img: mobSheet('Gufolo', 4), x: (pet.fx + (pet.x - pet.fx) * k) * T, y: (pet.fy + (pet.y - pet.fy) * k) * T - 2 - (still ? 0 : Math.abs(Math.sin(t / 200))), w: 16, h: 16, base: (pet.fy + (pet.y - pet.fy) * k) * T + 14 });
   for (const o of list.sort((a, b) => a.base - b.base)) {
     if (o.man) { g.fillStyle = '#1d244040'; g.beginPath(); g.ellipse(o.x - cx + 10, o.y - cy + 31, 5.5, 1.9, 0, 0, 7); g.fill(); }
     g.drawImage(o.img, o.x - cx, o.y - cy, o.w, o.h);
   }
+  if (s.map === 'valfioca') for (const { who, x, y } of m.npcs) if (!s.cured.includes(who)) g.drawImage(ailing(), x * T + 9 - cx, y * T - 17 - cy + (still ? 0 : Math.sin(t / 500 + x)), 10, 10);
+  if (s.map === 'grotta') { const q = g.createRadialGradient(px + 8 - cx, py - cy, 34, px + 8 - cx, py - cy, 130); q.addColorStop(0, '#14102e00'); q.addColorStop(1, '#14102eb0'); g.fillStyle = q; g.fillRect(0, 0, 240, 160); }
   // Un luccichio breve ogni quattro secondi, sopra i nascondigli non ancora trovati.
   for (const { at: [, x, y] } of R.glints(s)) { const a = still ? .7 : Math.sin(Math.min(1, t % 4000 / 700) * Math.PI) * 3.5; if (a < .1) continue; g.fillStyle = '#fff8d0'; g.beginPath(); for (let i = 0; i < 8; i++) g.lineTo(x * T + 10 - cx + (i % 2 ? .25 : 1) * a * Math.cos(i * Math.PI / 4), y * T + 2 - cy + (i % 2 ? .25 : 1) * a * Math.sin(i * Math.PI / 4)); g.fill(); }
 }
 const art = {};
 function drawBattle(t) {
-  g.drawImage(backdrop(s.map === 'isola' ? 'porto' : ['rossa', 'bosco', 'porto'].includes(s.map) ? s.map : 'prato', K), 0, 0, 240, 160);
-  const blink = at => t - at < 300 && Math.floor(t / 60) % 2, bob = still ? 0 : Math.sin(t / 400), { name } = battle.m;
-  if (!blink(battle.hit) && battle.left) MOB_ART[name] ? g.drawImage(mobSheet(name, 8), 138, 4 + bob, 82, 82) : g.drawImage(personSheet(name, 'down', 0, 20), 151, -3 + bob, 54, 89);
-  if (!blink(battle.hurt)) g.drawImage(personSheet(look(), 'up', 0, 20), 21, 28, 74, 122);
+  g.drawImage(backdrop(s.map === 'isola' ? 'porto' : ['rossa', 'bosco', 'porto', 'grotta'].includes(s.map) ? s.map : 'prato', K), 0, 0, 240, 160);
+  const { A, F, hits = [0, 0] } = battle, { name } = F, dt = t - battle.t, blink = i => hits[i] && dt < 300 && Math.floor(t / 60) % 2, bob = still ? 0 : Math.sin(t / 400);
+  if (!blink(1) && F.hp) MOB_ART[name] ? g.drawImage(mobSheet(name, 8), 138, 4 + bob, 82, 82) : g.drawImage(personSheet(name, 'down', 0, 20), 151, -3 + bob, 54, 89);
+  if (!blink(0)) g.drawImage(personSheet('me', 'up', 0, 20), 21, 28, 74, 122);
   // La magia usata resta visibile per poco davanti a chi l'ha lanciata.
-  if (battle.cast && t - battle.t < 1100) battle.cast.forEach((k, i) => { if (k === null) return; const [x, y] = [[70, 52], [112, 34]][i]; art[k] ??= pic(k, 6); g.fillStyle = '#1d2440'; g.beginPath(); g.roundRect(x - 2, y - 2, 52, 40, 3); g.fill(); g.drawImage(art[k], x, y, 48, 36); });
+  if (battle.cast && dt < 1100) battle.cast.forEach((k, i) => { if (k === null) return; const [x, y] = [[70, 52], [112, 34]][i]; art[k] ??= pic(k, 6); g.fillStyle = '#1d2440'; g.beginPath(); g.roundRect(x - 2, y - 2, 52, 40, 3); g.fill(); g.drawImage(art[k], x, y, 48, 36); });
+  // Il danno sale dal bersaglio, con il colore del ramo che l'ha colpito.
+  if (dt < 1000) [[A, 58, 58], [F, 179, 40]].forEach(([x, a, b], i) => {
+    if (!hits[i]) return; const col = TINT[x.mark] ?? '#ffffff';
+    if (dt < 350 && !still) { g.strokeStyle = col; g.lineWidth = 3; g.beginPath(); for (let k = 0; k < 8; k++) { const u = k * Math.PI / 4, r = 10 + dt / 14; g.moveTo(a + r * .55 * Math.cos(u), b + r * .55 * Math.sin(u)); g.lineTo(a + r * Math.cos(u), b + r * Math.sin(u)); } g.stroke(); }
+    g.font = "15px 'RocknRoll One',sans-serif"; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = '#1d2440'; const y = b - 12 - (still ? 0 : dt / 70); g.strokeText(`-${hits[i]}`, a, y); g.fillStyle = col; g.fillText(`-${hits[i]}`, a, y);
+  });
 }
 function frame(t) { if (!battle) update(t); battle ? drawBattle(t) : drawMap(t); requestAnimationFrame(frame); }
 
@@ -485,5 +630,5 @@ document.querySelectorAll('#pad button').forEach(b => {
 });
 
 $('c').width = 240 * K; $('c').height = 160 * K; g.scale(K, K); g.imageSmoothingQuality = 'high';
-isle(); hud(); requestAnimationFrame(frame);
+world(); hud(); requestAnimationFrame(frame);
 if (!saved) run(intro);

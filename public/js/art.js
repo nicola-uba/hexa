@@ -30,8 +30,32 @@ export const PEOPLE = {
   Nina: who('#f08a3a', 'tail', '#f8cfa6', '#f7fbff', '#33519c', '#33519c'),
   Gaspare: who('#6d7390', 'short', '#9a6242', '#5aa7e0', '#33519c', '#f2b632', { beard: '#6d7390', hat: 'band', hatColor: '#e4493f' }),
   Ada: who('#c9cde0', 'bun', '#f3d3bb', '#b04a78', '#6d2f55', '#f1dcc0', { robe: true }),
+  Berta: who('#a8482f', 'tail', '#c98f68', '#d9443f', '#30365f', '#f7fbff', { hat: 'band', hatColor: '#f7fbff' }),
+  Selce: who('#e4593f', 'braids', '#d99a68', '#7a5bc4', '#3a3548', '#7fe0d0', { hat: 'helmet', hatColor: '#7fe0d0', pack: '#8a6a4a' }),
+  Fosco: who('#d8dcec', 'long', '#c98f68', '#3a3548', '#22274a', '#9af0d8', { beard: '#d8dcec', robe: true, hat: 'hood', hatColor: '#4a4270' }),
+  Tilde: who('#c9785a', 'bun', '#f6dcd2', '#d98a9a', '#8a5a78', '#ffe9b0', { robe: true }),
+  Pino: who('#5a4632', 'spiky', '#e8ddc4', '#7fa36c', '#4a4a5a', '#e4c04a'),
+  Bea: who('#30365f', 'tail', '#e6d6d0', '#5a8fc0', '#3a4a78', '#f7a8bd', { hat: 'band', hatColor: '#f7fbff' }),
+  Elia: who('#a8693f', 'short', '#e8dcc8', '#c9a24a', '#5a4632', '#ffffff'),
+  Ivo: who('#f1f3f8', 'short', '#e2d2c4', '#8a7fae', '#4a4660', '#c3ccdf', { beard: '#f1f3f8' }),
   Teo: who('#7a4a32', 'bob', '#b97a50', '#6cb06a', '#5a4632', '#ffe9b0', { hat: 'beret', hatColor: '#e4493f' }),
 };
+// Il guardaroba: ogni voce è [campo, nome, scelte], ogni scelta [nome, valore].
+const FABRIC = [['Verde acqua', '#1f9a8f'], ['Rosso', '#d9443f'], ['Arancio', '#f08a3a'], ['Oro', '#f2b632'], ['Verde', '#4aa35c'], ['Blu', '#3f7fd6'], ['Viola', '#7a5bc4'], ['Rosa', '#ee93a6'], ['Bianco', '#f7fbff'], ['Notte', '#30365f']];
+export const WARDROBE = [
+  ['style', 'Capelli', [['Spettinati', 'spiky'], ['A punta', 'up'], ['Corti', 'short'], ['Lunghi', 'long'], ['Caschetto', 'bob'], ['Trecce', 'braids'], ['Coda', 'tail'], ['Chignon', 'bun']]],
+  ['hair', 'Colore', [['Ramati', '#d4502f'], ['Neri', '#2a2a3d'], ['Castani', '#7a4a32'], ['Biondi', '#ffd23f'], ['Argento', '#eef1f8'], ['Blu', '#3f6fd6'], ['Verdi', '#2f9f78'], ['Viola', '#7a4bb0'], ['Rosa', '#e88aa6']]],
+  ['skin', 'Pelle', [['Chiara', '#f8cfa6'], ['Rosata', '#f3d3bb'], ['Ambrata', '#e0a87c'], ['Bruna', '#b97a50'], ['Scura', '#8a5538'], ['Molto scura', '#5e3a2a']]],
+  ['robe', 'Abito', [['Corto', false], ['Lungo', true]]],
+  ['top', 'Maglia', FABRIC], ['bottom', 'Pantaloni', [['Indaco', '#3b4676'], ['Prugna', '#4a3585'], ['Marrone', '#5a4632'], ['Grigio', '#4a4a5a'], ['Bosco', '#35804a'], ['Mattone', '#a85a3a']]],
+  ['hat', 'Cappello', [['Nessuno', undefined], ['Berretto', 'beret'], ['Fascia', 'band'], ['Cappuccio', 'hood'], ['Da strega', 'witch'], ['Elmetto', 'helmet'], ['Da capitano', 'captain']]], ['hatColor', 'Colore cappello', FABRIC],
+];
+const MINE = { ...PEOPLE.me }, GOLD = { ...PEOPLE.me2 }; delete PEOPLE.me2;
+// Veste il personaggio di chi gioca: gold è l'abito regalato da Teo, look le scelte fatte allo specchio (indici del guardaroba).
+export function dress(look, gold) {
+  PEOPLE.me = { ...MINE, ...gold && GOLD, hatColor: FABRIC[0][1], ...Object.fromEntries(WARDROBE.flatMap(([k, , L]) => L[look[k]] ? [[k, L[look[k]][1]]] : [])) };
+  for (const k of sheets.keys()) if (k.startsWith('me')) sheets.delete(k);
+}
 const FRINGE = {
   spiky: 'M4 10.5 2.2 7.2 4.2 7 3.4 3.6 6.2 4.4 7-.2 9.8 2.4 12.6-.6 13.4 3 16.6 2.6 15.8 5.8 18 7 16 10.5 14.8 8.2 13.3 9.3 12.2 7 10 9.6 8.6 7.4 6.7 9.6 5.4 8.2Z',
   up: 'M4.2 10.5 3 6 4.8 6.2 4 .6 7.2 2.6 8.6-2.6 11.2 1.2 14.6-2 14.6 2.8 17.4 1.6 15.6 6.4 17 6.6 15.8 10.5 14.6 7.6 10 6.4 5.6 7.8Z',
@@ -87,16 +111,18 @@ function person(d, p, dir, f) {
   if (p.hat === 'helmet') { d.p('M3.8 7Q3.8.5 10 .5T16.2 7Z', c); d.r(2.8, 6, 14.4, 1.8, .9, c); if (!back) d.c(side ? 5 : 10, 3.6, 1.7, W); }
   if (p.hat === 'hood') { d.p(back ? 'M3 15Q2 1 10 1t7 14q-7 3-14 0Z' : side ? 'M5 7Q5 1 11 1t6 14q-3 2-5.5.5Q13 8 5 7Z' : 'M3 15Q2 1 10 1t7 14q-2 1-3 0 2-9-4-9T6 15q-1 1-3 0Z', c); }
   if (p.hat === 'beret') { d.e(11, 3.4, 6.6, 2.8, c, undefined, .12); d.c(11.5, .6, .7, c); }
-  if (p.hat === 'band') { d.p('M4 7.4Q10 4.6 16 7.4L16.2 5.2Q10 2 3.8 5.2Z', c); if (back || side) d.p(side ? 'M16 6l3 1.5-2.6 1Z' : 'M10 6l3.5 3-2.5.5L10 7 8 9.5 6.5 9Z', c); }
+  if (p.hat === 'band') { if (cut === 'cap') d.p('M4.2 6.4Q4.6.4 10 .4t5.8 6Q10 3.4 4.2 6.4Z', H); d.p('M4 7.4Q10 4.6 16 7.4L16.2 5.2Q10 2 3.8 5.2Z', c); if (back || side) d.p(side ? 'M16 6l3 1.5-2.6 1Z' : 'M10 6l3.5 3-2.5.5L10 7 8 9.5 6.5 9Z', c); }
 }
 const FLIP = fn => d => { d.g.translate(20, 0); d.g.scale(-1, 1); fn(d); };
 export function personSheet(name, dir, f = 0, k = K) {
   const p = PEOPLE[name], draw = d => { d.g.translate(0, 5); person(d, p, dir === 'right' ? 'left' : dir, f); };
-  return sheet(`${name}${dir}${f}${k}`, 20, 33, k, dir === 'right' ? FLIP(draw) : draw);
+  return sheet(`${name} ${dir}${f}${k}`, 20, 33, k, dir === 'right' ? FLIP(draw) : draw);
 }
 export const mobSheet = (name, k) => sheet(name + k, 72, 72, k, d => { d.g.translate(4, 6); MOB_ART[name](d); }, 1.9);
 
 /* ---------- oggetti ---------- */
+// Il segno sopra la testa di chi è malato.
+export const ailing = () => sheet('ailing', 10, 10, K, d => { d.c(5, 5, 4, W, .8); d.l('M5 2.8v4.4M2.8 5h4.4', '#e4493f', 1.6); });
 const tree = (d, v) => {
   d.e(14, 30.5, 9, 2.6, SHADE, 0); d.p('M11.8 31q1-4 .4-9h3.6q-.6 5 .4 9Z', '#8a5a3c');
   d.blob([[14, 10, 7.5], [7.5, 16, 6], [20.5, 16, 6], [14, 18.5, 7]], v ? '#3f9a5f' : '#4bae62');
@@ -107,16 +133,23 @@ const pine = d => {
   d.e(14, 30.5, 8, 2.4, SHADE, 0); d.r(12.2, 25, 3.6, 6, 1, '#7a4e36');
   [['M14 9 24.5 26q-10.5 4-21 0Z', '#2f8259'], ['M14 3 22.5 18.5q-8.5 3.5-17 0Z', '#3b9667'], ['M14-3 20 10.5q-6 3-12 0Z', '#4bae74']].forEach(([p, c]) => { d.p(p, c); }); d.l('M12 1 9.5 7M11.5 10l-3 5M10.5 18l-3.5 5', '#9be0a8', 1);
 };
-const rock = (d, v) => {
+const rock = (d, v, [base, dark, lit, crack] = ['#d9794f', '#ad5140', '#f5b07f', '#8a3f38']) => {
   d.e(14, 30, 11, 2.6, SHADE, 0); const s = v ? 'M3 30 4.5 19 10 11 18 9 24 17 25 30Q14 33 3 30Z' : 'M3 30 3.5 21 8 15 15 12 22 16 25 23 25 30Q14 33 3 30Z';
-  d.p(s, '#d9794f'); d.p(v ? 'M18 9 24 17 25 30q-5 1.5-9 1.6Q20 20 18 9Z' : 'M22 16 25 23 25 30q-5 1.5-9 1.6 5-7 6-15.6Z', '#ad5140', 0); d.p(v ? 'M4.5 19 10 11 18 9 13 17Z' : 'M3.5 21 8 15 15 12 14 18Z', '#f5b07f', 0); d.p(s, null); d.l(v ? 'M10 20l2 4-1 3M19 18l1 4' : 'M9 22l2 3M18 21l-1 4', '#8a3f38', .8);
+  d.p(s, base); d.p(v ? 'M18 9 24 17 25 30q-5 1.5-9 1.6Q20 20 18 9Z' : 'M22 16 25 23 25 30q-5 1.5-9 1.6 5-7 6-15.6Z', dark, 0); d.p(v ? 'M4.5 19 10 11 18 9 13 17Z' : 'M3.5 21 8 15 15 12 14 18Z', lit, 0); d.p(s, null); d.l(v ? 'M10 20l2 4-1 3M19 18l1 4' : 'M9 22l2 3M18 21l-1 4', crack, .8);
+};
+const CAVE = ['#6d6296', '#4c4374', '#9488bd', '#372f5c'];
+const crystal = d => {
+  d.e(14, 30, 11, 2.6, SHADE, 0); d.p('M4 30l1-6 5-3h9l4 4 1 5q-10 3-20 0Z', CAVE[0]);
+  [['M8 27 4 15 7 11 11 14 12 27Z', '#5fc7d6', 'M7 11 11 14 12 27 9 27Z'], ['M17 27 19 13 23 11 24.5 16 21 27Z', '#8f7be0', 'M23 11 24.5 16 21 27 19.5 27Z'], ['M10 28 9 9 13.5 2 18 9 18 28Z', '#7fe0d0', 'M13.5 2 18 9 18 28 14 28Z']].forEach(([p, c, q]) => { d.p(p, c); d.p(q, '#1d24402e', 0); d.p(p, null); }); d.l('M11.5 10v9M6.5 15l1.5 6', '#ffffffb0', 1.1);
 };
 // Una fila di foglie (0 dietro, 1 davanti a chi ci cammina), senza contorno alla base così le caselle vicine si fondono.
-const grass = (d, v, red, row) => {
-  const [back, mid, tip, line] = red ? ['#b93a4b', '#dc5650', '#f58f6c', '#7d2740'] : ['#348f58', '#4bb064', '#86d67c', '#22674a'];
+const LEAF = { r: ['#b93a4b', '#dc5650', '#f58f6c', '#7d2740'], e: ['#348f58', '#4bb064', '#86d67c', '#22674a'], cave: ['#2f6f8c', '#3f9aa6', '#a6f5dc', '#1f4766'] };
+const grass = (d, v, kind, row) => {
+  const [back, mid, tip, line] = LEAF[kind];
   const [y, col, off] = [[9.5, back, 0], [17, mid, 1.9]][row];
   for (let i = 0; i < 5; i++) { const n = noise(i, v, row), x = 1 + off + i * 3.6, h = 7.5 + n * 3.5, l = (noise(i, v, row + 4) - .5) * 4, leaf = `M${x - 2.1} ${y}Q${x - 2} ${y - h * .6} ${x + l} ${y - h}Q${x + 2.4} ${y - h * .5} ${x + 2.1} ${y}`; d.p(leaf, col, 0); d.l(leaf, line, .55); if (row) d.l(`M${x + l * .5} ${y - h * .35}L${x + l * .85} ${y - h * .75}`, tip, .8); }
 };
+const fence = (d, l, r) => { d.e(8, 17.5, 7, 1.6, SHADE, 0); if (l || r) [6, 11].forEach(y => d.r(l ? -1 : 6, y, (r ? 17 : 10) - (l ? -1 : 6), 2.6, .8, '#c98f5a')); d.r(5.6, 2.5, 4.8, 15, 1.4, '#a8693f'); d.l('M7 5v9', '#c98f5a', .9); };
 const fountain = d => { d.e(12, 21, 11, 4, SHADE, 0); d.p('M1.5 14V18q10.5 7 21 0V14Z', '#b7c2d8'); d.e(12, 14, 10.5, 4.2, '#e2e8f2'); d.e(12, 14, 8.3, 2.9, '#58b7e6'); d.r(10.3, 6, 3.4, 8.5, 1, '#cdd6e6'); d.e(12, 6, 5, 1.9, '#e2e8f2'); d.l('M12 5.5V1M12 1.5Q8 1 7.2 8M12 1.5q4-.5 4.8 6.5', '#ffffff', 1.3); d.l('M6 14.6q1.5.8 3 0M15 15q1.5.8 3 0', W, .7); };
 export const chest = () => sheet('chest', 20, 20, K, d => { d.e(10, 17.5, 8, 2, SHADE, 0); d.r(2.5, 9, 15, 8.5, 1.2, '#b06a3c'); d.p('M2.5 10V7.5Q2.5 3 7 3h6q4.5 0 4.5 4.5V10Z', '#d08a4e'); d.l('M5.5 3.5V17M14.5 3.5V17', '#ffd766', 1.6); d.l('M2.5 10h15'); d.r(8.2, 8, 3.6, 4.4, .9, '#ffd766'); d.c(10, 10, .6, INK, 0); });
 
@@ -124,6 +157,7 @@ export const chest = () => sheet('chest', 20, 20, K, d => { d.e(10, 17.5, 8, 2, 
 const GLYPH = {
   shop: d => { d.p('M3 5H11L12 13H2Z', '#5aa7e0'); d.l('M4.8 6V3.6a2.2 2.2 0 0 1 4.4 0V6', INK, 1.2); }, market: d => { d.c(5, 5.5, 3.5, '#f2b632'); d.c(9, 9, 3.5, '#ffd766'); },
   arena: d => { d.t('M3.5 3.5Q1 7 4.5 8M10.5 3.5Q13 7 9.5 8', '#f2b632', .8); d.p('M3.5 2H10.5Q10.5 8.5 7 9 3.5 8.5 3.5 2Z', '#ffd766'); d.r(5, 10.5, 4, 2, .5, '#d09a35'); d.l('M7 9v1.5'); }, info: d => { d.l('M4.5 5Q4.8 2 7.2 2.2T9.3 5.5Q7 7 7 8.8', '#7a5bc4', 2.2); d.c(7, 12, 1.3, '#7a5bc4', 0); },
+  home: d => { d.r(5.4, 2.5, 3.2, 9, 1, '#e4493f'); d.r(2.5, 5.4, 9, 3.2, 1, '#e4493f'); d.r(5.9, 5.9, 2.2, 2.2, 0, '#e4493f', 0); },
   dice: d => { d.turn(.25, () => { d.r(2.5, 2.5, 9, 9, 2, W); [[5, 5], [9, 9], [7, 7]].forEach(([x, y]) => d.c(x, y, .9, '#e4493f', 0)); }, 7, 7); }, magic: d => d.star(7, 7.5, 6, 2.8, '#ffd766'),
 };
 function house(d, h) {
@@ -146,10 +180,12 @@ function house(d, h) {
 }
 
 /* ---------- terreno: un unico foglio per mappa, poi gli oggetti da ordinare in profondità ---------- */
+// Colori delle zone di roccia: fondo, chiazze, erba, crepe e sassolini.
+const STONE = { 'Zona Rossa': ['#efb27c', '#f6c390', '#e6a26c', '#d58458', '#cf8a58'], 'Grotta Risonante': ['#5a5085', '#645a92', '#504779', '#3f4f7d', '#463d6c'] };
 export function paintMap(m) {
   const rows = m.cells.length, cols = m.cells[0].length, c = document.createElement('canvas'); c.width = cols * T * K; c.height = rows * T * K;
-  const g = c.getContext('2d'); g.scale(K, K); const d = pen(g, .8), red = m.name === 'Zona Rossa', things = [];
-  const kind = (x, y) => { if (m.exits.some(e => e[0] === x && e[1] === y)) return m.path; const k = m.cells[Math.max(0, Math.min(rows - 1, y))][Math.max(0, Math.min(cols - 1, x))]; return red ? 's' : k === 'o' ? (m.cells[y + 1]?.[x] ?? '.') : k; };
+  const g = c.getContext('2d'); g.scale(K, K); const d = pen(g, .8), red = STONE[m.name], cave = m.name === 'Grotta Risonante', things = [];
+  const kind = (x, y) => { if (m.exits.some(e => e[0] === x && e[1] === y)) return m.path; const k = m.cells[Math.max(0, Math.min(rows - 1, y))][Math.max(0, Math.min(cols - 1, x))]; return red ? (k === 'w' ? k : 's') : 'o='.includes(k) ? (m.cells[y + 1]?.[x] ?? '.') : k; };
   // unisce le caselle uguali: si allarga (o si stringe) solo sui lati liberi e arrotonda solo gli angoli liberi
   const region = (k, grow, fill) => {
     g.fillStyle = fill;
@@ -158,22 +194,24 @@ export function paintMap(m) {
       g.beginPath(); g.roundRect(x * T - l, y * T - u, T + l + e, T + u + w, [r(-1, -1), r(1, -1), r(1, 1), r(-1, 1)]); g.fill();
     }
   };
-  g.fillStyle = red ? '#efb27c' : '#93d67c'; g.fillRect(0, 0, cols * T, rows * T);
-  for (let i = 0; i < rows * cols / 5; i++) d.e(noise(i, 1) * cols * T, noise(i, 2) * rows * T, 12 + noise(i, 3) * 22, 6 + noise(i, 4) * 9, red ? ['#f6c390', '#e6a26c'][i % 2] : ['#a5e088', '#86ca72'][i % 2], 0);
-  region('e', 1, '#5aa95e'); if (red) { m.cells.forEach((r, y) => r.forEach((k, x) => k === 'r' && d.e(x * T + 8, y * T + 9, 12, 10, '#d58458', 0))); }
-  if (!red) { region(',', 1.8, '#6fae5f'); region(',', .6, '#d9bd84'); region(',', -.6, '#f3e2b3'); region('w', 3.4, '#e9d9a6'); region('w', 1, INK); region('w', .2, '#3f9fdc'); region('w', -2.5, '#5cb8ea'); }
+  g.fillStyle = red ? red[0] : '#93d67c'; g.fillRect(0, 0, cols * T, rows * T);
+  for (let i = 0; i < rows * cols / 5; i++) d.e(noise(i, 1) * cols * T, noise(i, 2) * rows * T, 12 + noise(i, 3) * 22, 6 + noise(i, 4) * 9, red ? red[1 + i % 2] : ['#a5e088', '#86ca72'][i % 2], 0);
+  region('e', 1, '#5aa95e'); if (red) { m.cells.forEach((r, y) => r.forEach((k, x) => k === 'r' && d.e(x * T + 8, y * T + 9, 12, 10, red[3], 0))); }
+  if (!red) { region(',', 1.8, '#6fae5f'); region(',', .6, '#d9bd84'); region(',', -.6, '#f3e2b3'); }
+  region('w', 3.4, cave ? '#7d72a8' : '#e9d9a6'); region('w', 1, INK); region('w', .2, cave ? '#1f5f8f' : '#3f9fdc'); region('w', -2.5, cave ? '#2f8fae' : '#5cb8ea');
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
     const k = m.exits.some(e => e[0] === x && e[1] === y) ? m.path : m.cells[y][x], X = x * T, Y = y * T, n = noise(x, y), v = n > .5 ? 1 : 0, put = (img, w, h, dx, dy, base = 16) => things.push({ img, x: X + dx, y: Y + dy, w, h, base: Y + base });
     if (k === '.' && n > .35) { const a = X + 3 + n * 8, b = Y + 5 + noise(x, y, 3) * 8; d.l(`M${a} ${b}l-1.4-2.8M${a + 1} ${b}l.2-3.4M${a + 2} ${b}l1.5-2.5`, '#5aa85a', .9); }
     if (k === ',' && n > .5) { d.e(X + 3 + n * 9, Y + 4 + noise(x, y, 4) * 9, 1.3, .8, '#dcc48e', 0); d.e(X + 12 - n * 8, Y + 11, .8, .5, '#dcc48e', 0); }
-    if (red && k === 's' && n > .8) { const a = X + noise(x, y, 5) * 9, b = Y + 3 + noise(x, y, 6) * 9; noise(x, y, 8) > .5 ? d.l(`M${a} ${b}l3 1.4 2.4-.8 3 1.6`, '#cf8a58', .8) : [[0, 0, 1.5], [3.4, 1.2, .9]].forEach(([p, q, r]) => d.e(a + p, b + q, r, r * .7, '#cf8a58', 0)); }
+    if (red && k === 's' && n > .8) { const a = X + noise(x, y, 5) * 9, b = Y + 3 + noise(x, y, 6) * 9; noise(x, y, 8) > .5 ? d.l(`M${a} ${b}l3 1.4 2.4-.8 3 1.6`, red[4], .8) : [[0, 0, 1.5], [3.4, 1.2, .9]].forEach(([p, q, r]) => d.e(a + p, b + q, r, r * .7, red[4], 0)); }
     if (k === 'f') for (let i = 0; i < 4; i++) { const a = X + 2.5 + (i % 2) * 7.5 + noise(x, y, i) * 3, b = Y + 3 + (i >> 1) * 7 + noise(y, x, i) * 3, col = ['#ff8fa8', '#ffffff', '#ffd23f', '#b79bf0'][Math.floor(noise(x, y, i + 9) * 4)]; d.l(`M${a} ${b}v3.5`, '#4c9a55', .8); for (let p = 0; p < 5; p++) { const t = p * 1.257; d.c(a + 1.5 * Math.sin(t), b - 1.5 * Math.cos(t), 1.15, col, .25); } d.c(a, b, .9, '#f2a02c', 0); }
     if (k === 'T') m.name === 'Bosco Sussurro' && n > .35 ? put(sheet('pine', 28, 40, K, e => { e.g.translate(0, 6); pine(e); }), 28, 40, -6, -21) : put(sheet('tree' + v, 28, 34, K, e => tree(e, v)), 28, 34, -6, -16.5);
-    if (k === '#') put(sheet('rock' + v, 28, 34, K, e => rock(e, v)), 28, 34, -6, -16);
+    if (k === '#') put(cave && (n > .84 || x === 20 && y === 8) ? sheet('crystal', 28, 34, K, crystal) : sheet('rock' + v + cave, 28, 34, K, e => rock(e, v, cave ? CAVE : undefined)), 28, 34, -6, -16);
+    if (k === '=') { const [l, r] = [-1, 1].map(a => m.cells[y][x + a] === '='); put(sheet(`fence${l}${r}`, 20, 22, K, e => { e.g.translate(2, 2); fence(e, l, r); }), 20, 22, -2, -4); }
     if (k === 'o') put(sheet('fountain', 24, 26, K, fountain), 24, 26, -4, -8);
-    if (k === 'r' || k === 'e') { const q = Math.floor(n * 4); for (const row of [0, 1]) put(sheet(`grass${k}${q}${row}`, 22, 20, K, e => { e.g.translate(2, 2); grass(e, q, k === 'r', row); }), 22, 20, -3, -3, 8 + row * 8); }
+    if (k === 'r' || k === 'e') { const q = Math.floor(n * 4); for (const row of [0, 1]) put(sheet(`grass${cave ? 'cave' : k}${q}${row}`, 22, 20, K, e => { e.g.translate(2, 2); grass(e, q, cave ? 'cave' : k, row); }), 22, 20, -3, -3, 8 + row * 8); }
   }
-  for (const h of m.houses) things.push({ img: sheet(m.name + h.act, h.w * T + 8, h.h * T + 24, K, d => house(d, h)), x: h.x * T - 4, y: h.y * T - 18, w: h.w * T + 8, h: h.h * T + 24, base: (h.y + h.h) * T });
+  for (const h of m.houses) things.push({ img: sheet(m.name + h.x + h.act, h.w * T + 8, h.h * T + 24, K, d => house(d, h)), x: h.x * T - 4, y: h.y * T - 18, w: h.w * T + 8, h: h.h * T + 24, base: (h.y + h.h) * T });
   const water = []; m.cells.forEach((r, y) => r.forEach((_, x) => kind(x, y) === 'w' && noise(x, y) > .45 && water.push([x * T + 2, y * T + 4 + noise(y, x) * 8, noise(x, y, 7) * 6])));
   return { ground: c, things, water };
 }
@@ -184,6 +222,9 @@ export const backdrop = (map, k) => sheet('scena' + map + k, 240, 160, k, d => {
   if (map === 'rossa') {
     sky('#ff9a6b', '#ffe0a0'); d.c(66, 44, 18, '#fff1c0', 0); clouds('#ffc79a'); d.p('M-4 80V46l12-6h26l6 10 8 30Z', '#d0705a'); d.p('M92 80l8-34 8-6h34l10 8 6 32Z', '#c05e52'); d.p('M182 80l6-42 10-8h50v50Z', '#d0705a'); d.l('M4 56h28M102 52h42M190 46h50M100 62h48M188 60h52', '#9a4147', 1.4);
     d.p('M-4 72q60-8 124-2t124-2V164H-4Z', '#e79a66'); d.p('M-4 100q80-10 248 6V164H-4Z', '#d98252', 0); d.l('M20 92l12 5 4 9M150 96l-10 6M206 118l12-4', '#a8573f', 1.3);
+  } else if (map === 'grotta') {
+    sky('#2b2450', '#5a5085'); [[24, 40, 30], [96, 30, 38], [170, 36, 34], [226, 44, 28]].forEach(([x, y, r]) => d.c(x, y, r, '#3a3168', 0)); [[10, 26], [40, 14], [74, 30], [112, 12], [146, 26], [184, 16], [222, 32]].forEach(([x, h]) => d.p(`M${x - 10}-4h20L${x} ${h}Z`, '#4c4374', 1.2));
+    [[22, 74, 1.1], [120, 70, .8], [226, 76, 1.2]].forEach(([x, y, k]) => d.at(x - 14 * k, y - 28 * k, k, () => crystal(d))); d.p('M-4 76q60-8 124-2t124-2V164H-4Z', '#6d6296'); d.p('M-4 104q80-10 248 6V164H-4Z', '#5a5085', 0); d.l('M24 94l12 4 3 8M150 98l-10 6M208 120l12-4', '#372f5c', 1.3);
   } else if (map === 'bosco') {
     sky('#2f7f6a', '#a8e0a0'); [10, 44, 84, 124, 160, 200, 232].forEach((x, i) => { d.p(`M${x - 6} 84q3-40 0-90h12q-3 50 1 90Z`, i % 2 ? '#3a6a55' : '#4a7a5c', 1.2); }); [[20, 0, 34], [80, -8, 40], [150, -6, 38], [220, 0, 34]].forEach(([x, y, r]) => d.c(x, y, r, '#246a55', 1.4)); ['M60-4 96-4 60 90 14 90Z', 'M150-4 176-4 170 90 132 90Z'].forEach(p => d.p(p, '#f4ffc026', 0));
     d.p('M-4 76q60-8 124-2t124-2V164H-4Z', '#6cbf68'); d.p('M-4 104q80-10 248 6V164H-4Z', '#58ab5e', 0);
