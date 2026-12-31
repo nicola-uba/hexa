@@ -59,8 +59,8 @@ Sugli schermi touch compaiono i pulsanti. La copia avviata così, però, rispond
 
 - **Le carte.** Ognuna esiste in poche copie: «B-5» vuol dire rango B, cinque copie in tutto. Si trovano nei negozi, nei concorsi, nei forzieri, sconfiggendo mostri o facendo scambi con le persone.
 - **Il Libro.** Le caselle numerate tengono una copia ciascuna. Doppioni, magie, mostri e pozioni vanno nelle 30 caselle libere, fino a 5 carte uguali per casella.
-- **I combattimenti.** A ogni turno scegliete una delle vostre quattro mosse. I colpi semplici sono gratis, gli altri consumano Aura. Se l'avversario prepara un colpo forte avete un turno per difendervi.
-- **L'Aura.** Salendo di livello imparate mosse e guadagnate punti per un albero di sei rami: Forza, Lancio, Comando, Enigma, Forgia e Muta. Ogni ramo è efficace contro il successivo, e quello in cui investite di più vi riesce meglio.
+- **I combattimenti.** A ogni turno scegliete una delle vostre quattro mosse. I colpi semplici sono gratis, gli altri consumano Aura. Prima di scegliere vedete se l'avversario sta per attaccare o usare una magia, ma non quale. Se prepara un colpo forte avete un turno per difendervi.
+- **L'Aura.** A ogni livello ricevete un punto per imparare una mossa, dal Libro. I rami sono sei: Forza, Lancio, Comando, Enigma, Forgia e Muta. Ognuno è efficace contro il successivo, e quello in cui spendete più punti vi riesce meglio. In battaglia si portano quattro mosse alla volta.
 - **I mostri.** Vivono nell'erba alta. Chi viene sconfitto diventa una carta, che dice anche quale ramo teme. Se perdete, sparisce metà delle carte nelle caselle libere.
 - **Gli altri giocatori.** Potete scambiare carte, rubarle con le magie o sfidarli a duello, dove si giocano anche le magie da combattimento. Chi perde un duello cede una carta numerata.
 - **Difendersi.** Un Muro ferma una magia, un Rimbalzo la rimanda a chi l'ha lanciata, che può rispondere a sua volta finché uno dei due resta senza difese. Un Sigillo blocca una carta dell'avversario prima che la usi.
