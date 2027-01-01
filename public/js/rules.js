@@ -172,7 +172,7 @@ export function newGame() {
   const s = {
     me: { name: 'Tu', gold: 200, cards: { [MURO]: 1, [BIGLIETTO]: 1, [POTION]: 2 } }, hp: 20, wins: 0, turn: 0,
     met: [], known: [], seals: [], halo: 0, market: [], chests: {}, boss: {}, visited: ['vesperia'], contest: -1, quizTurn: 0,
-    secrets: [], told: [], fonts: [], bonus: 0, sleep: 0, ghost: 0, stolen: null,
+    secrets: [], told: [], fonts: [], bonus: 0, sleep: 0, ghost: 0, stolen: null, hunt: false, next: null,
     xp: 0, skills: [], moves: ['Colpo', 'Velo'], duels: 0, alms: 0, cured: [], lock: null, look: {},
     rivals: RIVALS.map((r, k) => ({ name: r.name, gold: 300, cards: {}, map: PLACES[k] })), map: 'vesperia', x: 11, y: 9,
   };
@@ -294,38 +294,54 @@ export const cast = (s, from, to, sp, want, ...defs) => settle(flight(s, from, t
 // Una sola Gabella colpisce tutti i presenti, uno alla volta.
 export const levy = (s, targets) => take(s.me, GABELLA) ? targets.map(r => flight(s, s.me, r, GABELLA, undefined, true)) : [];
 
+/* ---------- alleanza ----------
+   s.hunt: sei in testa di almeno LEAD caselle, e i rivali si alleano finché qualcuno non ti supera. Ti cercano, non si derubano tra loro
+   e passano le carte a chi è più avanti. Ne resta fuori chi si sta riposando dopo un duello. */
+export const HUNT = 15, LEAD = 3;
+export const chief = s => s.rivals.reduce((a, b) => nums(b).length > nums(a).length ? b : a);
+export const allied = (s, r) => s.hunt && s.turn >= s.ghost && rested(s, r);
+const CHASE = .6, PACT = { find: 3, spell: 4, duel: 1, trade: 2 };
+
 /* ---------- turno di un rivale ----------
-   news passa in sovrimpressione; attack e duel riguardano te e li risolve chi chiama. */
+   news passa in sovrimpressione; pact (chi guida l'alleanza appena nata), attack e duel riguardano te e li risolve chi chiama. */
 export function rivalTurn(s) {
-  const k = s.turn++ % s.rivals.length, r = s.rivals[k], style = RIVALS[k], out = { news: [] };
+  const k = s.next ?? s.turn % s.rivals.length, r = s.rivals[k], style = RIVALS[k], out = { news: [] }; s.turn++; s.next = null;
   if (s.secrets.includes('luna') && Math.random() < .3) { const n = 20 + rnd(50); s.me.gold += n; out.news.push(`Il piccolo Gufolo ha trovato ${n} fiorini.`); }
   if (s.lock && s.turn - s.lock.turn > 20) { s.lock = null; out.news.push('Il tuo Sigillo si è consumato.'); }
   if (s.sleep) { s.sleep--; return out; }
   r.gold += 40 + rnd(60);
-  if (Math.random() < .3) r.map = pick(PLACES);
+  const top = chief(s), mine = nums(s.me).length, gap = mine - nums(top).length;
+  if (!s.hunt && mine >= HUNT && gap >= LEAD && s.turn >= s.ghost) { s.hunt = true; return { ...out, pact: top.name }; }
+  else if (s.hunt && gap < 0) { s.hunt = false; out.news.push(`${top.name} ti ha superato: l'alleanza contro di te si scioglie.`); }
+  // Un alleato che ti raggiunge non ti attacca subito, ma tocca di nuovo a lui: c'è un turno per prepararsi, o per andarsene.
+  const ally = allied(s, r);
+  if (!ally || s.map === 'isola') { if (Math.random() < .3) r.map = pick(PLACES); }
+  else if (r.map !== s.map && Math.random() < CHASE) { r.map = s.map; out.news.push(`${r.name} ti ha trovato.`); if (!s.met.includes(k)) s.met.push(k); s.next = k; }
   if (!s.met.includes(k) && r.map === s.map && Math.random() < .5) { s.met.push(k); out.news.push(`${r.name} ti ha incrociato: ora i vostri Libri si conoscono.`); }
-  const target = s.met.includes(k) && s.map !== 'isola' && s.turn >= s.ghost && stealable(s, s.me).length >= 5;
+  const target = s.next === null && s.met.includes(k) && s.map !== 'isola' && s.turn >= s.ghost && stealable(s, s.me).length >= 5;
   const buy = s.market.find(m => m.seller !== k && !r.cards[m.id] && r.gold >= m.price && Math.random() < Math.min(.9, .6 * value(s, m.id) / m.price));
   if (buy) { buyListing(s, buy, r); out.news.push(`${r.name} ha comprato ${CARDS[buy.id].name}${buy.seller < 0 ? ' da te' : ''} per ${buy.price} fiorini.`); }
-  let act = pick(Object.entries(style.acts).flatMap(([a, n]) => Array(n).fill(a)));
+  let act = pick(Object.entries(ally ? PACT : style.acts).flatMap(([a, n]) => Array(n).fill(a)));
   if (act === 'duel') { if (target && r.map === s.map && rested(s, r) && s.hp * 2 >= maxHp(s)) return { ...out, duel: k }; act = 'find'; }
   if (act === 'spell') {
     if (owned(r).filter(i => CARDS[i].kind === 'spell').length < 4 && r.gold >= PACK) { buyPack(s, r).filter(i => !isAttack(i) && i !== MURO && i !== RIMBALZO || i === GABELLA).forEach(i => take(r, i)); capGuards(r); }
     const best = v => stealable(s, v).filter(i => !r.cards[i]).sort((a, b) => CARDS[b].base - CARDS[a].base)[0];
     const sp = [COLPO, SCIPPO, CAMBIO].find(i => r.cards[i]);
-    if (sp !== undefined && target && Math.random() < .3) {
+    if (sp !== undefined && target && ((ally && r.map === s.map) || Math.random() < .3)) {
       r.map = s.map;
       return { ...out, attack: { k, sp, want: best(s.me) } };
     }
     const v = pick(s.rivals.filter(x => x !== r && nums(x).length));
-    if (sp !== undefined && v) { out.news.push(`${r.name} usa ${CARDS[sp].name}. ${cast(s, r, v, sp, best(v)).text}`); return out; }
+    if (sp !== undefined && v && !ally) { out.news.push(`${r.name} usa ${CARDS[sp].name}. ${cast(s, r, v, sp, best(v)).text}`); return out; }
     act = 'find';
   }
+  const extra = ally && act === 'trade' ? nums(r).filter(i => !top.cards[i]).sort((a, b) => CARDS[b].base - CARDS[a].base)[0] : undefined;
+  if (extra !== undefined) { move(r, top, extra); out.news.push(`${r.name} passa ${CARDS[extra].name} a ${top.name}, che arriva a ${nums(top).length}.`); return out; }
   const dup = nums(r).find(i => r.cards[i] > 1);
   if (act === 'trade' && dup !== undefined) { const p = Math.round(value(s, dup) * (.9 + Math.random() * .4)); list(s, k, dup, p); out.news.push(`${r.name} vende ${CARDS[dup].name} al mercato.`); return out; }
-  // Di solito cerca i ranghi che preferisce tra le carte che gli mancano, ogni tanto qualsiasi cosa.
-  const lack = ALL.filter(i => !r.cards[i]), fav = lack.filter(i => style.ranks.includes(CARDS[i].rank)), i = pick(Math.random() < .7 && fav.length ? fav : Math.random() < .7 ? lack : ALL) ?? pick(ALL);
-  if (Math.random() < RANKS[CARDS[i].rank].odds && give(s, r, i)) out.news.push(`${r.name} ha ottenuto ${CARDS[i].name}.`);
+  // Di solito cerca i ranghi che preferisce tra le carte che gli mancano, ogni tanto qualsiasi cosa. Un alleato cerca quelle che mancano a te.
+  const lack = ALL.filter(i => !r.cards[i]), fav = lack.filter(i => ally ? !s.me.cards[i] : style.ranks.includes(CARDS[i].rank)), i = pick(Math.random() < .7 && fav.length ? fav : Math.random() < .7 ? lack : ALL) ?? pick(ALL);
+  if (Math.random() < RANKS[CARDS[i].rank].odds && give(s, r, i)) out.news.push(`${r.name} ha ottenuto ${CARDS[i].name}.${nums(r).length >= SLOTS - 5 ? ` È a ${nums(r).length} caselle su ${SLOTS}!` : ''}`);
   return out;
 }
 

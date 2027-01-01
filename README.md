@@ -63,6 +63,7 @@ Sugli schermi touch compaiono i pulsanti. La copia avviata così, però, rispond
 - **L'Aura.** A ogni livello ricevete un punto per imparare una mossa, dal Libro. I rami sono sei: Forza, Lancio, Comando, Enigma, Forgia e Muta. Ognuno è efficace contro il successivo, e quello in cui spendete più punti vi riesce meglio. In battaglia si portano quattro mosse alla volta.
 - **I mostri.** Vivono nell'erba alta. Chi viene sconfitto diventa una carta, che dice anche quale ramo teme. Se perdete, sparisce metà delle carte nelle caselle libere.
 - **Gli altri giocatori.** Potete scambiare carte, rubarle con le magie o sfidarli a duello. In duello contano solo le mosse, e chi perde cede una carta numerata.
+- **L'alleanza.** Se avete almeno 15 caselle piene e siete in testa di 3, gli altri si alleano contro di voi: vi cercano, vi attaccano più spesso e passano le loro carte a chi è più avanti. Chi affrontate in duello ne resta fuori per 20 turni, e se qualcuno vi supera l'alleanza si scioglie.
 - **Difendersi.** Un Muro ferma una magia, un Rimbalzo la rimanda a chi l'ha lanciata, che può rispondere a sua volta finché uno dei due resta senza difese. Un Sigillo blocca il Muro o il Rimbalzo di un avversario prima che lo usi.
 - **Valfioca.** A est di Runara c'è un paese di malati che chiedono soldi per le medicine. Il denaro non li guarisce: scoprite voi che cosa serve.
 - **Materializzare.** Trasforma una carta nell'oggetto vero, e la consuma. Nel posto giusto può svelare uno dei 32 segreti: se la carta vibra, ci siete.

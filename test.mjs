@@ -143,13 +143,13 @@ for (let i = 0; i < 300; i++) { const s = R.newGame(); assert(R.buyPack(s).every
 // quiz: la risposta giusta c'è sempre ed è una sola
 for (const { q, opts, ok } of rate(200, R.quiz).flat()) { assert(opts[ok], q); assert.equal(new Set(opts).size, opts.length); }
 
-// partite simulate con un giocatore discreto: un turno = uno scontro o circa 40 passi
+// partite simulate con un giocatore discreto: un turno = uno scontro o circa 40 passi. play è il ritmo: agisce un turno ogni play, mai se è 0
 function game(play) {
   const s = R.newGame(), me = s.me, log = { lost: 0 };
   const defend = (r, { sp, want }) => { const n = R.nums(me).length; R.cast(s, r, me, sp, want, ...R.guards(me)); if (R.nums(me).length < n) log.lost++; };
   for (let t = 1; t <= 3000; t++) {
     s.map = R.pick(R.PLACES);
-    if (play) {
+    if (play && t % play === 0) {
       if (s.map === 'rossa' || s.map === 'bosco') { for (let k = 0; k < 2; k++) if (Math.random() < .8) R.capture(s, R.MOBS[(s.map === 'bosco' ? 3 : 0) + Math.floor(Math.random() * 3)]); else if (Math.random() < .15) R.faint(s); }
       const b = { rossa: 'Ruggigante', porto: 'Capitan Mareggia' }[s.map]; if (b && s.wins > 10 && s.turn >= (s.boss[s.map] || 0) && Math.random() < .5) { R.capture(s, R.BOSSES[b]); s.boss[s.map] = s.turn + 15; }
       if (R.CHESTS[s.map] !== undefined && s.turn >= (s.chests[s.map] || 0)) { s.chests[s.map] = s.turn + 30; R.give(s, me, R.CHESTS[s.map]); }
@@ -175,9 +175,21 @@ function game(play) {
   return { ...log, t: 3000, me: false, best: R.nums(me).length };
 }
 const mid = (a, q = .5) => a.map(x => x.t).sort((x, y) => x - y)[Math.floor(a.length * q)];
-const alone = rate(60, () => game(false)), real = rate(120, () => game(true)), won = real.filter(x => x.me);
-console.log(`rivali da soli: 5% ${mid(alone, .05)}, mediana ${mid(alone)} · giocatore: vince ${Math.round(won.length / 1.2)}%, mediana ${won.length ? mid(won) : '-'}, carte perse ${(real.reduce((n, x) => n + x.lost, 0) / 120).toFixed(1)}`);
-assert(mid(alone, .05) > 350, 'i rivali vincono troppo in fretta'); assert(mid(alone) < 1000, 'i rivali non fanno paura'); assert(won.length > 72, 'partita troppo difficile');
+const alone = rate(60, () => game(0)), real = rate(120, () => game(1)), won = real.filter(x => x.me), slow = rate(100, () => game(3)).filter(x => x.me).length;
+console.log(`rivali da soli: 5% ${mid(alone, .05)}, mediana ${mid(alone)} · giocatore: vince ${Math.round(won.length / 1.2)}%, mediana ${won.length ? mid(won) : '-'}, carte perse ${(real.reduce((n, x) => n + x.lost, 0) / 120).toFixed(1)} · giocatore lento: vince ${slow}%`);
+assert(mid(alone, .05) > 350, 'i rivali vincono troppo in fretta'); assert(mid(alone) < 1000, 'i rivali non fanno paura'); assert(won.length > 96 && slow > 60, 'partita troppo difficile'); assert(slow < 97, 'l\'alleanza non fa paura');
+// alleanza: nasce solo se stacchi tutti, chi ha appena duellato ne resta fuori, tra alleati ci si passano le carte e non ci si deruba, e finisce quando ti superano
+{
+  const start = (n, more = {}) => { const s = R.newGame(); s.rivals.forEach((r, k) => { r.cards = { [30 + k]: 1, [R.SCIPPO]: 2 }; r.gold = 0; }); [20, 21, 22].forEach(i => { s.rivals[2].cards[i] = 1; }); s.me.cards = Object.fromEntries(all.slice(0, n).map(i => [i, 1])); return Object.assign(s, more); };
+  let s = start(R.HUNT - 1); R.rivalTurn(s); assert(!s.hunt, 'troppo presto'); s = start(20, { ghost: 99 }); R.rivalTurn(s); assert(!s.hunt, 'con la Corona non ti vede nessuno');
+  s = start(20); assert.equal(R.rivalTurn(s).pact, 'Volt'); assert(s.hunt && R.chief(s) === s.rivals[2]); s.rivals[1].rest = 50; assert(!R.allied(s, s.rivals[1]) && R.allied(s, s.rivals[0])); s.ghost = 99; assert(!s.rivals.some(r => R.allied(s, r)));
+  s = start(20); s.rivals.forEach((r, k) => { for (let i = 0; i < 4; i++) r.cards[21 + k * 3 + i % 3] = 1; }); let passed = 0, found = 0, stolen = 0, twice = 0;
+  for (let t = 0; t < 400; t++) { s.me.cards = Object.fromEntries(all.map(i => [i, 1])); const { news, pact } = R.rivalTurn(s); twice += !!pact; passed += news.some(n => n.includes(' passa ')); found += news.some(n => n.includes('ti ha trovato')); stolen += news.some(n => / usa (Scippo|Colpo|Cambio)/.test(n)); for (const i of all) assert(s.rivals.every(r => r.cards[i] === undefined || r.cards[i] > 0)); if (R.winner(s) !== s.me) break; }
+  assert(twice === 1 && passed > 3 && found > 0 && stolen === 0, `${[twice, passed, found, stolen]}`);
+  // chi ti trova non attacca nello stesso turno, ma il turno dopo tocca a lui
+  for (let i = 0; i < 200; i++) { s = start(20, { hunt: true, met: [0, 1, 2, 3, 4] }); s.rivals.forEach(r => { r.map = 'porto'; }); const { news, attack, duel } = R.rivalTurn(s); if (!news.some(n => n.includes('ti ha trovato'))) continue; assert(!attack && duel === undefined && s.next === 0 && s.rivals[0].map === s.map); const x = R.rivalTurn(s); assert(s.next === null && (x.attack?.k ?? x.duel ?? 0) === 0); }
+  s = start(20, { hunt: true }); s.rivals[0].cards = Object.fromEntries(all.slice(0, 21).map(i => [i, 1])); assert(R.rivalTurn(s).news.some(n => n.includes('si scioglie')) && !s.hunt);
+}
 // a un rivale può non mancare nulla: il suo turno deve reggere lo stesso
 { const s = R.newGame(); s.rivals.forEach(r => all.forEach(i => { r.cards[i] = 1; })); for (let i = 0; i < 300; i++) R.rivalTurn(s); }
 console.log('ok');

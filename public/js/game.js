@@ -87,7 +87,8 @@ async function run(fn) { if (busy) return; busy = true; try { await fn(); } fina
 
 /* ---------- turno dei rivali e fine partita ---------- */
 async function turn() {
-  const { news, attack, duel } = R.rivalTurn(s); news.forEach(toast);
+  const { news, pact, attack, duel } = R.rivalTurn(s); news.forEach(toast);
+  if (pact) await say(`Sei in testa, e gli altri se ne sono accorti: si alleano contro di te. Ti cercheranno, e passeranno le loro carte a ${pact}, che è il più avanti. Chi affronti in duello ti lascia in pace per ${R.REST} turni, e se qualcuno ti supera l'alleanza si scioglie.`, 'Alleanza');
   if (attack) await defend(attack);
   if (duel !== undefined) { const r = s.rivals[duel]; await say('Hai belle carte. Me ne basta una.', r.name); await duelWith(r); }
   await checkEnd();
@@ -249,6 +250,7 @@ async function ada() {
     ['Cos\'è l\'Aura?', 'È l\'energia che spendi per usare le mosse: i PA, la barra blu sotto i tuoi PV. All\'inizio di ogni scontro è piena, e torna un po\' a ogni turno.'],
     ['A cosa servono i rami?', `Sono in cerchio: ${B.TYPES.map((x, i) => `${x} batte ${B.TYPES[(i + 1) % 6]}`).join(', ')}. Quello in cui spendi più punti diventa il tuo, segnato con una stella: le sue mosse fanno più danno, quelle dei rami lontani di meno.`],
     ['E i duelli?', 'Chi perde cede una carta numerata. Si combatte con le mosse, come contro i mostri, ma non si può fuggire e si beve una pozione sola. Durante il duello nessuno può usare magie o rubare carte.'],
+    ['Gli altri possono allearsi?', `Sì, contro chi è in testa. Se hai almeno ${R.HUNT} caselle piene e stacchi tutti di ${R.LEAD}, ti cercano, e quando uno ti trova hai poco tempo per prepararti o cambiare zona. Intanto danno le loro carte al più avanti tra loro: è lui quello da sfidare o derubare. Dopo un duello, vinto o perso, un giocatore resta fuori dall'alleanza per ${R.REST} turni. Nel Libro, alla voce Giocatori, vedi chi ti dà la caccia.`],
     ['E le magie?', 'Si comprano solo a Runara, oltre la Zona Rossa. Per attaccare un giocatore devi averlo incontrato ed essere nella sua zona. Tieni sempre un Muro nel Libro: gli altri faranno lo stesso. Se non vuoi che lo usino, bloccalo prima con un Sigillo.'],
     ['Cosa vuol dire materializzare?', 'Trasformi una carta nell\'oggetto vero. Una pozione ti cura, ma una carta numerata materializzata non torna più nel Libro. Alcune, però, nel posto giusto, davanti alla persona giusta o al momento giusto, fanno succedere qualcosa. Se la carta vibra, ci sei.'],
     ['Ci sono segreti?', `Ce ne sono ${R.SECRETS.length}. Nel Libro trovi un indizio per ognuno, e le descrizioni delle carte non mentono quasi mai. Guarda bene anche rocce e alberi: qualcuno luccica.`],
@@ -354,11 +356,11 @@ async function secrets() {
 /* ---------- Libro ---------- */
 async function book() {
   for (let i = 0; ;) {
-    const who = s.met.map(k => s.rivals[k]);
+    const who = s.met.map(k => s.rivals[k]), hunters = s.rivals.filter(r => R.allied(s, r));
     i = await ask(`Libro!\nCaselle piene ${R.nums(s.me).length}/${R.SLOTS}${s.halo ? ` · Aureola ${s.halo}` : ''}`, [{ label: 'Caselle numerate', sub: `${R.nums(s.me).length}/${R.SLOTS}` }, { label: 'Caselle libere', sub: `${R.freeUsed(s.me)}/${R.room(s)}` }, { label: 'Giocatori', sub: `${who.length}/${s.rivals.length}` }, { label: 'Mosse', sub: spare() ? `${pts(spare())} da usare` : `Lv ${R.lv(s)}` }, { label: 'Segreti', sub: `${s.secrets.length}/${R.SECRETS.length}` }, 'Aspetto', 'Nuova partita', 'Chiudi'], { start: i });
     if (i === 0) { if (await pages()) return; }
     else if (i === 1) { if (await loosePage()) return; }
-    else if (i === 2) await say(`${R.ranking(s).map(a => a === s.me || who.includes(a) ? `${a.name} ${R.nums(a).length}${a === s.me ? '' : ` (${MAPS[a.map].name})`}` : `??? ${R.nums(a).length}`).join(' · ')}`, 'Classifica');
+    else if (i === 2) await say(`${R.ranking(s).map(a => a === s.me || who.includes(a) ? `${a.name} ${R.nums(a).length}${a === s.me ? '' : ` (${MAPS[a.map].name})`}` : `??? ${R.nums(a).length}`).join(' · ')}${hunters.length ? `\nAlleati contro di te: ${hunters.map(r => r.name).join(', ')}. Le carte vanno a ${R.chief(s).name}.` : ''}`, 'Classifica');
     else if (i === 3) { if (await moves()) return; }
     else if (i === 4) await secrets();
     else if (i === 5) await mirror();
