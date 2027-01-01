@@ -7,13 +7,13 @@ import { MAPS, openIsle } from './maps.js';
 
 const $ = id => document.getElementById(id), g = $('c').getContext('2d'), KEY = 'hexa-2';
 const DIR = { ArrowUp: ['up', 0, -1], ArrowDown: ['down', 0, 1], ArrowLeft: ['left', -1, 0], ArrowRight: ['right', 1, 0] };
-let s = R.newGame(), saved = false, dir = 'down', walk = null, steps = 0, busy = false, battle = null, ui = null;
-try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && MAPS[d.map]) { s = { ...s, ...d }; if (d.xp === undefined) R.wake(s); s.rivals.forEach(R.capGuards); saved = true; } } catch { }
+let s = R.newGame(), saved = false, dir = 'down', walk = null, steps = 0, busy = false, battle = null, ui = null, refunded = 0;
+try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && MAPS[d.map]) { s = { ...s, ...d }; if (d.xp === undefined) R.wake(s); s.rivals.forEach(R.capGuards); refunded = R.refund(s); saved = true; } } catch { }
 // real: la partita vera, mentre in palestra si gioca su una copia.
 let real = null;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(real ?? s)); } catch { } };
 const map = () => MAPS[s.map], fl = n => `${n} fiorini`, card = i => R.CARDS[i], have = i => s.me.cards[i] || 0;
-const rank = i => i < R.SLOTS ? `${card(i).rank}-${card(i).limit}` : card(i).type === 'duel' ? 'Duello' : { spell: 'Magia', item: 'Oggetto', mob: 'Mostro' }[card(i).kind];
+const rank = i => i < R.SLOTS ? `${card(i).rank}-${card(i).limit}` : { spell: 'Magia', item: 'Oggetto', mob: 'Mostro' }[card(i).kind];
 const el = (tag, text, cls = '') => { const e = document.createElement(tag); e.textContent = text; e.className = cls; return e; };
 const pic = (i, scale = 3) => { const e = document.createElement('canvas'); e.width = 80 * scale; e.height = 60 * scale; paintCard(e.getContext('2d'), card(i).name, scale); return e; };
 
@@ -148,8 +148,8 @@ const PLACES = {
   },
   async magic() {
     for (; ;) {
-      const i = await ask(`Bottega delle Magie: "Le carte magia si vendono solo qui."\nHai ${fl(s.me.gold)}.`, [{ label: 'Bustina di 3 magie', sub: `${R.PACK}` }, { label: '3 magie da duello', sub: `${R.DUEL_PACK}` }, 'Esci']); if (i < 0 || i > 1) return;
-      const p = R.buyPack(s, s.me, i === 1); if (!p) { await poor(); continue; }
+      const i = await ask(`Bottega delle Magie: "Le carte magia si vendono solo qui."\nHai ${fl(s.me.gold)}.`, [{ label: 'Bustina di 3 magie', sub: `${R.PACK}` }, 'Esci']); if (i) return;
+      const p = R.buyPack(s); if (!p) { await poor(); continue; }
       for (const i of p) await say(`Nella bustina c'è ${card(i).name}!`, '', i); await fit();
     }
   },
@@ -244,11 +244,11 @@ async function talk(n) {
 async function ada() {
   const tips = [
     ['Come trovo le carte?', 'Ogni carta numerata ha una sola origine: negozi, concorsi, mostri, forzieri o persone che la cambiano con altre carte. Le informazioni si comprano qui a Vesperia, oppure usa la magia Guida.'],
-    ['Come si combatte?', `Con quattro mosse alla volta. I colpi semplici sono gratis, gli altri consumano Aura (PA), che torna un po' a ogni turno. Accanto al suo nome leggi se l'avversario sta per attaccare o usare una magia, mai quale. Se sta per colpire forte, difenditi con ${B.MOVES.Velo.name} o fallo saltare. Un mostro sconfitto diventa una carta, che ti dice anche quale ramo teme.`],
+    ['Come si combatte?', `Con quattro mosse alla volta. I colpi semplici sono gratis, gli altri consumano Aura (PA), che torna un po' a ogni turno. Accanto al suo nome leggi se l'avversario sta per attaccare, mai con quale mossa. Se sta per colpire forte, difenditi con ${B.MOVES.Velo.name} o fallo saltare. Un mostro sconfitto diventa una carta, che ti dice anche quale ramo teme.`],
     ['Come imparo mosse nuove?', `Apri il Libro, poi Mosse. A ogni livello ricevi un punto da spendere nella pagina Impara: ogni riga è un ramo, e si va da sinistra a destra. Nella pagina In uso scegli le ${B.SLOTS} mosse da portare in battaglia, e puoi cambiarle quando vuoi.`],
     ['Cos\'è l\'Aura?', 'È l\'energia che spendi per usare le mosse: i PA, la barra blu sotto i tuoi PV. All\'inizio di ogni scontro è piena, e torna un po\' a ogni turno.'],
     ['A cosa servono i rami?', `Sono in cerchio: ${B.TYPES.map((x, i) => `${x} batte ${B.TYPES[(i + 1) % 6]}`).join(', ')}. Quello in cui spendi più punti diventa il tuo, segnato con una stella: le sue mosse fanno più danno, quelle dei rami lontani di meno.`],
-    ['E i duelli?', 'Chi perde cede una carta numerata. Oltre alle mosse, in duello puoi giocare le magie da combattimento, in vendita a Runara: fanno danni o li parano. Gli altri fanno lo stesso, ma un Sigillo può bloccare una loro carta prima che la giochino. Durante il duello nessuno può rubare carte.'],
+    ['E i duelli?', 'Chi perde cede una carta numerata. Si combatte con le mosse, come contro i mostri, ma non si può fuggire e si beve una pozione sola. Durante il duello nessuno può usare magie o rubare carte.'],
     ['E le magie?', 'Si comprano solo a Runara, oltre la Zona Rossa. Per attaccare un giocatore devi averlo incontrato ed essere nella sua zona. Tieni sempre un Muro nel Libro: gli altri faranno lo stesso. Se non vuoi che lo usino, bloccalo prima con un Sigillo.'],
     ['Cosa vuol dire materializzare?', 'Trasformi una carta nell\'oggetto vero. Una pozione ti cura, ma una carta numerata materializzata non torna più nel Libro. Alcune, però, nel posto giusto, davanti alla persona giusta o al momento giusto, fanno succedere qualcosa. Se la carta vibra, ci sei.'],
     ['Ci sono segreti?', `Ce ne sono ${R.SECRETS.length}. Nel Libro trovi un indizio per ognuno, e le descrizioni delle carte non mentono quasi mai. Guarda bene anche rocce e alberi: qualcuno luccica.`],
@@ -277,7 +277,7 @@ async function fosco() {
 /* ---------- campo di allenamento ---------- */
 // Tutto succede su una copia della partita: carte, PV ed esperienza alla fine tornano com'erano.
 async function gym(fn) { real = s; s = structuredClone(s); Object.assign(s, { hp: R.maxHp(s), halo: 0, seals: [], lock: null }); try { await fn(); } finally { s = real; real = null; } }
-const sparring = (name, type, moves, hp, more) => { const lv = R.lv(s); return B.fighter(name, lv, Math.round(hp * (1 + .07 * (lv - 1))), type, moves, { magic: 0, ...more }); };
+const sparring = (name, type, moves, hp, more) => { const lv = R.lv(s); return B.fighter(name, lv, Math.round(hp * (1 + .07 * (lv - 1))), type, moves, more); };
 async function dummy() {
   for (let i = 0; ;) {
     i = await ask('Un manichino di paglia. Sembra che ti stia aspettando.', [{ label: 'Prova le tue mosse', sub: 'sta fermo' }, { label: 'Prova una mossa nuova', sub: 'dall\'albero' }, { label: 'Allenati sul serio', sub: 'risponde' }, 'Lascia stare'], { start: i }); if (i < 0 || i > 2) return;
@@ -289,18 +289,16 @@ const STRAW = { name: 'Testata di paglia', type: null, cost: 0, power: 8, fx: 'c
 async function berta() {
   for (let i = 0; ;) {
     i = await ask('Berta: "Qui si impara senza perdere niente: le carte te le presto io. Da dove cominciamo?"', ['Come si combatte', 'Rubare e difendersi', { label: 'Duello di prova', sub: 'le tue mosse' }, 'Saluta'], { start: i }); if (i < 0 || i > 2) return;
-    await gym([fightLesson, theftLesson, async () => { const r = { name: 'Berta', cards: { [R.id('Saetta')]: 1, [R.SCUDO]: 1, [R.RIFLESSO]: 1 } }, won = await combat(sparring('Berta', 2, ['Colpo', 'Velo', 'Spillo', 'Raffica'].map(k => B.MOVES[k]), 22, { magic: .25 }), { r }); if (won !== null) await say(won ? 'Bel colpo! Là fuori adesso mi preoccuperei per gli altri.' : 'Ci sei quasi. Riprova quando vuoi, qui non costa niente.', 'Berta'); }][i]);
+    await gym([fightLesson, theftLesson, async () => { const won = await combat(sparring('Berta', 2, ['Colpo', 'Velo', 'Spillo', 'Raffica'].map(k => B.MOVES[k]), 22), { r: {} }); if (won !== null) await say(won ? 'Bel colpo! Là fuori adesso mi preoccuperei per gli altri.' : 'Ci sei quasi. Riprova quando vuoi, qui non costa niente.', 'Berta'); }][i]);
   }
 }
 async function fightLesson() {
-  const r = { name: 'Berta', cards: { [R.RIFLESSO]: 1 } }, W = R.WAIT, [colpo, velo, sfera] = ['Colpo', 'Velo', 'Sfera'].map(k => B.MOVES[k].name);
-  Object.assign(s, { moves: ['Colpo', 'Velo', 'Sfera'], skills: ['Sfera'] }); s.me.cards = { [R.id('Saetta')]: 1, [R.SIGILLO]: 1, [R.POTION]: 1 };
-  const won = await combat(sparring('Berta', 2, [B.MOVES.Colpo, B.MOVES.Spillo], 42), { r, coach: [
+  const W = R.WAIT, [colpo, velo, sfera] = ['Colpo', 'Velo', 'Sfera'].map(k => B.MOVES[k].name);
+  Object.assign(s, { moves: ['Colpo', 'Velo', 'Sfera'], skills: ['Sfera'] }); s.me.cards = { [R.POTION]: 1 };
+  const won = await combat(sparring('Berta', 2, [B.MOVES.Colpo, B.MOVES.Spillo], 42), { r: {}, coach: [
     [`A ogni turno scegliamo una mossa a testa. ${colpo} è la più semplice e non costa niente. Colpiscimi, non mi offendo.`, W, colpo],
     [`Le altre mosse consumano Aura, i PA sotto la tua barra: un po' torna a ogni turno. ${sfera} appartiene al ramo Lancio, che batte il mio, Comando. Farà molto più male.`, { name: 'Pugno pesante', type: 2, cost: 0, power: 9, fx: 'charge' }, sfera],
-    [`Prima di scegliere guarda accanto al mio nome: vedi se sto per attaccare o usare una magia, ma non quale. Adesso arriva un colpo forte. Usa ${velo}: subisci un terzo del danno e recuperi Aura.`, null, velo],
-    ['In duello si giocano anche le carte. Io ho in mano un Riflesso, che ti rimanderebbe la prossima magia. Bloccalo prima che lo usi: Magia, poi Sigillo.', W, 'Sigillo'],
-    ['Ora il mio Riflesso non funziona più. Apri di nuovo Magia e lancia Saetta. Ricorda: il Sigillo non si può usare due volte di fila.', R.asMove(R.RIFLESSO), 'Saetta'],
+    [`Prima di scegliere guarda accanto al mio nome: vedi se sto per attaccare o no, ma mai con quale mossa. Adesso arriva un colpo forte. Usa ${velo}: subisci un terzo del danno e recuperi Aura.`, null, velo],
     ['Adesso fai da te. Se ti serve, hai anche una pozione.', B.MOVES.Colpo],
   ] });
   if (won !== null) await say(`${won ? 'Hai capito tutto.' : 'Non importa chi vince, importa aver capito.'} Nei duelli veri chi perde cede una carta numerata, quindi arrivaci con tutti i PV: la fontana qui sopra è gratis.`, 'Berta');
@@ -466,12 +464,11 @@ async function castFromBook(k) {
     const r = await who('Su chi?', here, none); if (r) await attack(k, r); return false;
   }
   if (k === R.MURO || k === R.RIMBALZO) { await say('Tienila nel Libro: potrai usarla quando qualcuno ti attacca.'); return false; }
-  if (card(k).type === 'duel') { await say('Si usa durante i duelli con gli altri giocatori.'); return false; }
   if (k === R.SIGILLO) {
-    if (s.lock) { await say(`Hai già bloccato ${card(s.lock.i).name} di ${s.rivals[s.lock.k].name}. Prima di un altro Sigillo usa una magia su quel giocatore, o sfidalo.`); return false; }
+    if (s.lock) { await say(`Hai già bloccato ${card(s.lock.i).name} di ${s.rivals[s.lock.k].name}. Prima di un altro Sigillo usa una magia su quel giocatore.`); return false; }
     const r = await who('A chi blocchi una carta?', met.filter(r => r.map === s.map), 'Qui non c\'è nessun giocatore che conosci.'); if (!r) return false;
-    const i = await pickCard(`Quale carta di ${r.name} blocchi?`, R.plain(r), i => `x${r.cards[i]}`);
-    if (i >= 0 && R.seal(s, s.rivals.indexOf(r), i)) await say(`La carta ${card(i).name} di ${r.name} è bloccata: non potrà giocarla contro la tua prossima magia, né nel prossimo duello.`, '', i);
+    const i = await pickCard(`Quale carta di ${r.name} blocchi?`, R.guards(r), i => `x${r.cards[i]}`);
+    if (i >= 0 && R.seal(s, s.rivals.indexOf(r), i)) await say(`La carta ${card(i).name} di ${r.name} è bloccata: non potrà usarla contro la tua prossima magia.`, '', i);
     return false;
   }
   if (k === R.AUREOLA) { spend(); s.halo += 5; await say(`L'Aureola ti protegge dalle prossime ${s.halo} magie.`); }
@@ -497,61 +494,53 @@ async function attack(k, r) {
 }
 
 /* ---------- scontri: le regole sono in battle.js ---------- */
-const PLAN = { attack: 'Sta per attaccare', heavy: 'Sta per colpire forte', spell: 'Sta per usare una magia', calm: 'Per ora non attacca' };
+const PLAN = { attack: 'Sta per attaccare', heavy: 'Sta per colpire forte', calm: 'Per ora non attacca' };
 function bars() {
   const { A, F } = battle, line = (n, max, cls) => { const i = el('i', '', n / max < .3 ? 'low' : ''), d = el('div', '', `bar ${cls}`); i.style.width = `${n / max * 100}%`; d.append(i); return d; };
   const box = (e, x, name, more = []) => { e.replaceChildren(el('span', name), line(x.hp, x.max, ''), ...more, el('small', B.status(x))); e.hidden = false; };
   box($('foe'), F, `${F.name} Lv ${F.lv}${F.type === null ? '' : ` · ${B.TYPES[F.type]}`}`, battle.plan ? [el('b', battle.sure ?? PLAN[battle.plan], `plan ${battle.plan}`)] : []); box($('hero'), A, `Lv ${A.lv} · PV ${A.hp}/${A.max} · PA ${A.pe}`, [line(A.pe, A.maxPe, 'pe')]);
 }
 const leave = () => { battle = null; $('foe').hidden = $('hero').hidden = true; $('screen').classList.remove('battle'); };
-// Le magie che si possono giocare adesso contro r. Il Sigillo blocca una delle sue, mai due volte di fila.
-async function magic(r, A, F) {
-  const theirs = R.hand(r).filter(i => i !== F.lock), H = [...R.hand(s.me), ...(have(R.SIGILLO) && theirs.length && A.last?.fx !== 'seal' ? [R.SIGILLO] : [])]; if (!H.length) { await say('Non hai magie da giocare: si comprano a Runara.'); return null; }
-  const k = H[await ask('', H.map(k => cardOpt(k, `x${have(k)}`)))]; if (k !== R.SIGILLO) return k === undefined ? null : R.asMove(k);
-  const i = await pickCard(`Quale carta di ${r.name} blocchi?`, theirs, i => `x${r.cards[i]}`); return i < 0 ? null : { ...R.asMove(k), fx: 'seal', lock: i, what: card(i).name };
-}
 // Un'azione dello scontro: resta il tempo di leggerla, oppure Z per andare avanti.
 const beat = (text, tag) => new Promise(done => {
   speak(text, tag); $('say').className = 'box wait'; $('say').focus();
   const end = () => { clearTimeout(timer); ui = null; $('say').hidden = true; done(); }, timer = setTimeout(end, 900 + text.length * 22);
   ui = { ok: end, back: end };
 });
-// true vinto, false perso, null fuga. r è l'altro giocatore, se è un duello: solo lì si giocano le magie, e non si scappa.
+// true vinto, false perso, null fuga. r è l'altro giocatore, se è un duello: da lì non si scappa.
 // coach: una lezione, turno per turno [spiegazione, mossa dell'avversario, mossa richiesta].
 async function combat(F, { boss, r, coach = [] } = {}) {
   const A = R.you(s); battle = { A, F, t: -9999 }; $('screen').classList.add('battle'); hud();
   let at = 0, drunk = false, note = F.still ? 'Non si muove. Colpiscilo quanto vuoi.' : r || real ? `${F.name} si mette in guardia.` : `${F.name} ti sbarra la strada!`;
   try {
     for (let n = 0; ; n++) {
-      const [teach, plan, must] = coach[n] ?? [], foe = F.st.stun || F.still ? null : F.load ?? plan ?? B.think(F, A, r ? R.hand(r).map(R.asMove) : [], F.magic); let me = null, first = '';
+      const [teach, plan, must] = coach[n] ?? [], foe = F.st.stun || F.still ? null : F.load ?? plan ?? B.think(F, A); let me = null, first = '';
       // L'avversario ha già scelto: se ne vede il tipo, e il nome solo con il Terzo Occhio o contro chi non può mentire.
       battle.plan = B.intent(F, foe); battle.sure = foe && (r?.sincere || A.st.eye) ? `Sta per ${foe.fx === 'charge' && foe !== F.load ? 'preparare' : 'usare'} ${foe.name}` : undefined; bars();
-      if (teach) { if (!n) await say(note); await say(teach, 'Berta'); note = must ? `Scegli ${R.CARDS.some(c => c.name === must) ? `Magia, poi ${must}` : must}.` : 'Tocca a te.'; }
+      if (teach) { if (!n) await say(note); await say(teach, 'Berta'); note = must ? `Scegli ${must}.` : 'Tocca a te.'; }
       while (!me && !A.st.stun) {
         // Senza un attacco che si possa usare adesso, Colpo c'è sempre.
         const M = A.moves.some(m => m.power && !B.blocked(A, m)) ? A.moves : [...A.moves, B.MOVES.Colpo];
-        const more = [...(r ? [['Magia', `x${R.hand(s.me).reduce((n, k) => n + have(k), 0) + have(R.SIGILLO)}`, 'Gioca una carta da combattimento.']] : []), ['Pozione', `x${have(R.POTION)}`, `Recuperi PV, ma usi il turno.${r ? ' Una sola per duello.' : ''}`], ...(real ? [['Basta così', '', 'Finisci l\'allenamento.']] : r ? [] : [['Fuggi', '', 'Di solito funziona. Di solito.']])];
+        const more = [['Pozione', `x${have(R.POTION)}`, `Recuperi PV, ma usi il turno.${r ? ' Una sola per duello.' : ''}`], ...(real ? [['Basta così', '', 'Finisci l\'allenamento.']] : r ? [] : [['Fuggi', '', 'Di solito funziona. Di solito.']])];
         at = await ask(note, [...M.map(m => { const v = B.versus(m.type, F.type); return { label: m.name, brief: m.brief, sub: m.cost ? `${m.cost} PA` : '', tint: TINT[m.type], cls: B.blocked(A, m) ? 'off' : '', info: about(m, m.power && v !== 1 ? `${v > 1 ? 'Efficace' : 'Poco efficace'} contro ${B.TYPES[F.type]}.\n` : '') }; }), ...more.map(([label, sub, info]) => ({ label, sub, info }))], { cols: 2, start: at });
         if (at < 0) { at = 0; continue; } const what = more[at - M.length]?.[0];
         if (!what) { const no = B.blocked(A, M[at]); if (no) note = no; else me = M[at]; }
-        else if (what === 'Magia') me = await magic(r, A, F);
         else if (what === 'Pozione') { if (!have(R.POTION) || (r && drunk)) note = r && drunk ? 'Una sola pozione per duello.' : 'Non hai pozioni.'; else { drunk = true; first = `# Pozione\n${R.materialize(s, R.POTION)}`; A.hp = s.hp; me = R.WAIT; } }
         else { if (real) return null; if (!boss && Math.random() < .7) { await say('Sei fuggito.'); return null; } first = 'Non riesci a fuggire!'; me = R.WAIT; }
         if (me && must && me.name !== must) { me = null; note = `Per ora prova con ${must}.`; }
       }
       battle.plan = null; const beats = B.round(A, F, me, foe); s.hp = Math.max(F.hp ? 0 : 1, A.hp);
-      const played = [[A, me, s.me], [F, foe, r]].map(([x, m, who]) => { if (m?.card === undefined || x.last !== m) return null; R.take(who, m.card); return m.card; });
       // Il turno è già deciso: qui si guarda, un'azione alla volta.
       if (first) { bars(); await beat(first, 'Tu'); }
       for (const b of beats) {
-        const i = b.x === A ? 0 : 1; Object.assign(battle, { A: b.after[0], F: b.after[1], hits: b.hits, lunge: b.hit ? i : null, cast: played.map((k, j) => i === j ? k : null), t: performance.now() }); bars();
+        const i = b.x === A ? 0 : 1; Object.assign(battle, { A: b.after[0], F: b.after[1], hits: b.hits, lunge: b.hit ? i : null, t: performance.now() }); bars();
         await beat(`# ${b.name}\n${b.log.join('\n')}`, i ? F.name : 'Tu');
       }
       note = 'Tocca a te.'; Object.assign(battle, { A, F }); bars();
       if (!F.hp) { await say(F.name === 'Manichino' ? 'Il manichino va in pezzi, poi si rimette in piedi da solo.' : `${F.name} ${r ? 'si arrende!' : 'è sconfitto!'}`); if (!real) await grow(F, !!r); return true; }
       if (!A.hp) { const n = r || real ? 0 : R.faint(s); await say(real ? 'Sei a terra. Per fortuna era solo un allenamento.' : r ? 'Hai perso il duello.' : `Sei a terra. Ti risvegli a Vesperia${n ? `: hai perso ${n} carte dalle caselle libere` : ''}.`); return false; }
     }
-  } finally { leave(); if (r && R.locked(s, r) !== undefined) s.lock = null; }
+  } finally { leave(); }
 }
 async function grow(F, duel) {
   const was = s.xp, up = R.gainXp(s, F, duel); toast(`+${s.xp - was} esperienza`); if (!up) return;
@@ -627,7 +616,6 @@ function drawMap(t) {
   // Un luccichio breve ogni quattro secondi, sopra i nascondigli non ancora trovati.
   for (const { at: [, x, y] } of R.glints(s)) { const a = still ? .7 : Math.sin(Math.min(1, t % 4000 / 700) * Math.PI) * 3.5; if (a < .1) continue; g.fillStyle = '#fff8d0'; g.beginPath(); for (let i = 0; i < 8; i++) g.lineTo(x * T + 10 - cx + (i % 2 ? .25 : 1) * a * Math.cos(i * Math.PI / 4), y * T + 2 - cy + (i % 2 ? .25 : 1) * a * Math.sin(i * Math.PI / 4)); g.fill(); }
 }
-const art = {};
 function drawBattle(t) {
   g.drawImage(backdrop(s.map === 'isola' ? 'porto' : ['rossa', 'bosco', 'porto', 'grotta'].includes(s.map) ? s.map : 'prato', K), 0, 0, 240, 160);
   const { A, F, hits = [0, 0] } = battle, { name } = F, dt = t - battle.t, blink = i => hits[i] && dt < 300 && Math.floor(t / 60) % 2, bob = still ? 0 : Math.sin(t / 400), go = i => battle.lunge === i && dt < 320 && !still ? Math.sin(dt / 320 * Math.PI) * 16 : 0;
@@ -635,8 +623,6 @@ function drawBattle(t) {
   if (F.load && F.hp) { const q = g.createRadialGradient(179, 45, 12, 179, 45, 56); q.addColorStop(0, `rgba(228,73,63,${still ? .7 : .6 + .25 * Math.sin(t / 160)})`); q.addColorStop(1, 'rgba(228,73,63,0)'); g.fillStyle = q; g.fillRect(120, 0, 120, 105); }
   if (!blink(1) && F.hp) MOB_ART[name] ? g.drawImage(mobSheet(name, 8), 138 - go(1), 4 + bob + go(1) / 2, 82, 82) : g.drawImage(personSheet(name, 'down', 0, 20), 151 - go(1), -3 + bob + go(1) / 2, 54, 89);
   if (!blink(0)) g.drawImage(personSheet('me', 'up', 0, 20), 21 + go(0), 28 - go(0) / 2, 74, 122);
-  // La magia usata resta visibile per poco davanti a chi l'ha lanciata.
-  if (battle.cast && dt < 1100) battle.cast.forEach((k, i) => { if (k === null) return; const [x, y] = [[70, 52], [112, 34]][i]; art[k] ??= pic(k, 6); g.fillStyle = '#1d2440'; g.beginPath(); g.roundRect(x - 2, y - 2, 52, 40, 3); g.fill(); g.drawImage(art[k], x, y, 48, 36); });
   // Il danno sale dal bersaglio, con il colore del ramo che l'ha colpito.
   if (dt < 1000) [[A, 58, 58], [F, 179, 40]].forEach(([x, a, b], i) => {
     if (!hits[i]) return; const col = TINT[x.mark] ?? '#ffffff';
@@ -668,4 +654,5 @@ document.querySelectorAll('#pad button').forEach(b => {
 
 $('c').width = 240 * K; $('c').height = 160 * K; g.scale(K, K); g.imageSmoothingQuality = 'high';
 world(); hud(); requestAnimationFrame(frame);
+if (refunded) toast(`Nei duelli non si usano più le magie: per le tue ricevi ${fl(refunded)}.`);
 if (!saved) run(intro);

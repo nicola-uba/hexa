@@ -4,12 +4,11 @@ const rnd = n => Math.floor(Math.random() * n);
 export const pick = a => a[rnd(a.length)];
 const shuffle = a => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
 
-/* ---------- carte: 0-39 numerate (le caselle del Libro), poi magie, pozione, mostri e magie da duello ----------
+/* ---------- carte: 0-39 numerate (le caselle del Libro), poi magie, pozione e mostri ----------
    I salvataggi usano il numero della carta: quelle nuove si aggiungono solo in fondo. */
 export const RANKS = { S: { limit: 2, base: 2500, odds: .09 }, A: { limit: 3, base: 1000, odds: .18 }, B: { limit: 5, base: 400, odds: .35 }, C: { limit: 8, base: 160, odds: .5 }, D: { limit: 12, base: 80, odds: .8 } };
 const num = (rank, name, desc) => ({ kind: 'num', rank, name, desc, limit: RANKS[rank].limit, base: RANKS[rank].base });
 const spell = (name, type, weight, limit, desc) => ({ kind: 'spell', type, weight, name, desc, limit, base: 100 });
-const duel = (name, power, weight, limit, desc) => ({ ...spell(name, 'duel', weight, limit, desc), base: 60, power });
 
 // Mostri: ramo dell'Aura, livelli, resistenza e mosse [nome, potenza, effetto]. La prima è la più semplice, 'charge' si prepara per un turno.
 const mob = (name, type, lv, hp, base, drop, desc, ...moves) => ({ name, type, lv, hp, base, drop, desc, moves: moves.map(([name, power, fx = '']) => ({ name, type, cost: 0, power, fx })) });
@@ -21,9 +20,9 @@ export const MOBS = [
   mob('Gufolo', 3, [6, 9], 1, 160, 'Violino dei Sogni', 'Ti ha visto molto prima di te.', ['Beccata', 3.2], ['Sguardo', 0, 'eye'], ['Picchiata', 8, 'charge']),
   mob('Linfante', 0, [7, 10], 1.3, 180, 'Uovo di Luna', 'Un elefantino di resina, molto appiccicoso.', ['Proboscidata', 3.2], ['Resina', 2, 'bind'], ['Carica', 8, 'charge']),
   // I mostri della grotta stanno in fondo anche tra le carte: vedi CARDS.
-  mob('Pipistrambo', 2, [9, 12], 1, 190, 'Riflesso', 'Vola a testa in su e si offende se glielo dici.', ['Morsetto', 3.2], ['Ultrasuono', 2, 'shock'], ['Stormo', 1.6, 'multi'], ['Urlo', 8, 'charge']),
+  mob('Pipistrambo', 2, [9, 12], 1, 190, 'Spiata', 'Vola a testa in su e si offende se glielo dici.', ['Morsetto', 3.2], ['Ultrasuono', 2, 'shock'], ['Stormo', 1.6, 'multi'], ['Urlo', 8, 'charge']),
   mob('Geodillo', 4, [11, 14], 1.4, 220, 'Sigillo', 'Si appallottola e fa finta di essere un sasso prezioso.', ['Codata', 3.2], ['Corazza', 0, 'ward'], ['Valanga', 9, 'charge']),
-  mob('Lumicino', 3, [12, 15], 1.1, 240, 'Gelo', 'La lanterna è vera. Il resto forse no.', ['Barlume', 3.4], ['Abbaglio', 2, 'weak'], ['Buio pesto', 0, 'omen'], ['Lampo nero', 9, 'charge']),
+  mob('Lumicino', 3, [12, 15], 1.1, 240, 'Guida', 'La lanterna è vera. Il resto forse no.', ['Barlume', 3.4], ['Abbaglio', 2, 'weak'], ['Buio pesto', 0, 'omen'], ['Lampo nero', 9, 'charge']),
 ];
 export const BOSSES = {
   Ruggigante: mob('Ruggigante', 0, [8, 8], 1.7, 0, 'Cuore di Drago', '', ['Pugno di ferro', 3.2], ['Bullonata', 2, 'weak'], ['Maglio', 8, 'charge']),
@@ -87,28 +86,19 @@ export const CARDS = [
   spell('Copia', 'via', 1, 4, 'Crea un\'altra copia di una tua carta numerata, se la tiratura lo permette.'),
   { kind: 'item', name: 'Pozione', desc: 'Materializzala per recuperare 15 PV, o di più se ne hai tanti.', limit: 99, base: 50 },
   ...MOBS.slice(0, 6).map(mobCard),
-  duel('Saetta', 7, 6, 40, 'Magia da combattimento: una scarica che non manca mai.'),
-  duel('Vampata', 12, 2, 14, 'Magia da combattimento: la più potente di tutte.'),
-  duel('Gelo', 3, 3, 20, 'Magia da combattimento: fa poco male, ma toglie una mossa.'),
-  duel('Scudo', 0, 5, 40, 'Magia da combattimento: annulla tutto il danno di un turno.'),
-  duel('Riflesso', 0, 3, 20, 'Magia da combattimento: rimanda indietro magie e mosse di Aura. Non ferma i colpi semplici.'),
-  spell('Sigillo', 'seal', 4, 16, 'Blocca una carta non numerata di un avversario prima che la giochi. Mai due di fila.'),
+  // Cinque numeri liberi: erano le magie da duello. Chi le aveva riceve dei fiorini, vedi refund.
+  ...Array(5).fill({ kind: 'gone', base: 60 }),
+  spell('Sigillo', 'seal', 4, 16, 'Blocca il Muro o il Rimbalzo di un avversario contro la tua prossima magia. Mai due di fila.'),
   ...MOBS.slice(6).map(mobCard),
 ];
 export const id = name => { const i = CARDS.findIndex(c => c.name === name); if (i < 0) throw Error(`carta sconosciuta: ${name}`); return i; };
 const ids = (...names) => names.map(id);
-export const SLOTS = 40, FREE = 30, STACK = 5, PACK = 200, DUEL_PACK = 120, TIP = 80, HINT = 300, POTION = id('Pozione');
+export const SLOTS = 40, FREE = 30, STACK = 5, PACK = 200, TIP = 80, HINT = 300, POTION = id('Pozione');
 export const code = i => String(i + 1).padStart(3, '0');
 const ALL = [...Array(SLOTS).keys()], SPELLS = CARDS.map((_, i) => i).filter(i => CARDS[i].kind === 'spell');
-export const [SCIPPO, COLPO, CAMBIO, GABELLA, MURO, RIMBALZO, AUREOLA, CASSAFORTE, SPIATA, GUIDA, BIGLIETTO, MAGNETE, COPIA, , , GELO, SCUDO, RIFLESSO, SIGILLO] = SPELLS;
-export const DUELS = SPELLS.filter(i => CARDS[i].type === 'duel');
-export const hand = a => DUELS.filter(i => a.cards[i]);
-// Una magia vista dal combattimento: una mossa senza tipo e senza costo.
-export const asMove = i => ({ name: CARDS[i].name, type: null, cost: 0, power: CARDS[i].power, fx: { [GELO]: 'stun', [SCUDO]: 'wall', [RIFLESSO]: 'mirror' }[i] ?? '', card: i });
+export const [SCIPPO, COLPO, CAMBIO, GABELLA, MURO, RIMBALZO, AUREOLA, CASSAFORTE, SPIATA, GUIDA, BIGLIETTO, MAGNETE, COPIA, SIGILLO] = SPELLS;
 // Bere o tentare la fuga: il turno passa senza far niente.
 export const WAIT = { name: 'Attesa', type: null, cost: 0, power: 0, fx: 'done' };
-// Le carte non numerate che un avversario ha in mano: si possono bloccare con un Sigillo.
-export const plain = a => owned(a).filter(i => i >= SLOTS);
 
 /* ---------- da dove viene ogni carta numerata: una sola origine ciascuna ---------- */
 export const SHOPS = { vesperia: ids('Dado Truccato', 'Ombrello Bugiardo', 'Calzino Fortunato', 'Pane Eterno'), runara: ids('Candela Fredda', 'Teiera Infinita'), porto: [] };
@@ -131,7 +121,7 @@ export const QUESTS = [
   quest('Nina', 'Portobruma', 'Isola Tascabile', [[1, 'Nave in Bottiglia'], [1, 'Lumaca Postina'], [1, 'Ombrello Bugiardo']], 'Una nave per arrivarci, una lumaca per scrivere a casa, un ombrello per la spiaggia.'),
   quest('Gaspare', 'Portobruma', 'Chiave Universale', [[1, 'Bottone Parlante']], 'Soldi, e qualcuno con cui parlare. Non chiedo altro.', 1500),
   quest('Selce', 'Grotta Risonante', 'Sigillo', [[2, 'Pipistrambo']], 'Le loro ali fanno la ceralacca migliore che ci sia.'),
-  quest('Selce', 'Grotta Risonante', 'Vampata', [[2, 'Geodillo']], 'Due gusci, sfregati bene, e viene giù il soffitto.'),
+  quest('Selce', 'Grotta Risonante', 'Rimbalzo', [[2, 'Geodillo']], 'Su quei gusci rimbalza tutto. Con due, rimbalza anche la magia.'),
   quest('Selce', 'Grotta Risonante', 'Cassaforte', [[2, 'Lumicino'], [1, 'Geodillo']], 'Una luce che inganna e una corazza: è così che si costruisce una serratura.'),
 ];
 // Valfioca: ogni malato guarisce solo se la sua carta diventa vera davanti a lui, e una volta sola. Il denaro non serve, ma chi ne dà ALMS scopre perché.
@@ -166,28 +156,33 @@ export function payQuest(s, q) {
 }
 
 /* ---------- giocatori ---------- */
-// duel: ramo, quanti livelli ha più di te, PV in più, quanto usa le magie e le mosse, dalla prima che impara all'ultima.
+// duel: ramo, quanti livelli ha più di te, PV in più e le mosse, dalla prima che impara all'ultima.
 export const RIVAL_LV = [1, 1, 2, 5, 9, 13];
 export const RIVALS = [
-  { name: 'Zero', hi: 'Tieni stretto il Libro quando passo io.', acts: { find: 4, spell: 5, trade: 1 }, ranks: 'DCB', duel: { type: 2, up: 0, hp: 0, magic: .2, moves: ['Colpo', 'Velo', 'Spillo', 'Raffica', 'Burattino', 'Ordine'] } },
-  { name: 'Kira', hi: 'Tutto ha un prezzo. Anche le tue carte.', acts: { find: 4, spell: 1, trade: 5 }, ranks: 'DCBA', duel: { type: 4, up: 0, hp: 2, magic: .2, moves: ['Colpo', 'Velo', 'Catena', 'Egida', 'Recupero', 'Verdetto'] } },
-  { name: 'Volt', hi: 'Cerco solo le più rare. Il resto è polvere.', acts: { find: 9, spell: 1 }, ranks: 'BAS', duel: { type: 5, up: 0, hp: 0, magic: .15, moves: ['Colpo', 'Gomma', 'Macigno', 'Fulmine', 'Balzo', 'Lampo'] } },
-  { name: 'Mira', hi: 'Conosco ogni magia di Runara. Vuoi una dimostrazione?', acts: { find: 5, spell: 5 }, ranks: 'DCBAS', duel: { type: 3, up: 0, hp: 0, magic: .4, moves: ['Colpo', 'Velo', 'Furto', 'Presagio', 'Fulmine', 'Ora d\'Oro'] } },
-  { name: 'Brando', hi: 'Non mi servono magie per prendermi quello che voglio.', acts: { find: 5, duel: 4, spell: 1 }, ranks: 'DCBA', duel: { type: 0, up: 0, hp: 5, magic: .1, moves: ['Colpo', 'Macigno', 'Velo', 'Piena', 'Recupero', 'Meteora'] } },
+  { name: 'Zero', hi: 'Tieni stretto il Libro quando passo io.', acts: { find: 4, spell: 5, trade: 1 }, ranks: 'DCB', duel: { type: 2, up: 0, hp: 0, moves: ['Colpo', 'Velo', 'Spillo', 'Raffica', 'Burattino', 'Ordine'] } },
+  { name: 'Kira', hi: 'Tutto ha un prezzo. Anche le tue carte.', acts: { find: 4, spell: 1, trade: 5 }, ranks: 'DCBA', duel: { type: 4, up: 0, hp: 0, moves: ['Colpo', 'Velo', 'Catena', 'Egida', 'Recupero', 'Verdetto'] } },
+  { name: 'Volt', hi: 'Cerco solo le più rare. Il resto è polvere.', acts: { find: 9, spell: 1 }, ranks: 'BAS', duel: { type: 5, up: 0, hp: 0, moves: ['Colpo', 'Gomma', 'Macigno', 'Fulmine', 'Balzo', 'Lampo'] } },
+  { name: 'Mira', hi: 'Conosco ogni magia di Runara. Vuoi una dimostrazione?', acts: { find: 5, spell: 5 }, ranks: 'DCBAS', duel: { type: 3, up: 0, hp: 0, moves: ['Colpo', 'Velo', 'Furto', 'Presagio', 'Fulmine', 'Ora d\'Oro'] } },
+  { name: 'Brando', hi: 'Non mi servono magie per prendermi quello che voglio.', acts: { find: 5, duel: 4, spell: 1 }, ranks: 'DCBA', duel: { type: 0, up: 0, hp: 5, moves: ['Colpo', 'Macigno', 'Velo', 'Piena', 'Recupero', 'Meteora'] } },
 ];
 // Dopo un duello un rivale rifiuta gli altri per un po': senza pausa sarebbe la via più facile per ogni carta.
 export const REST = 20, rested = (s, r) => s.turn >= (r.rest || 0);
 export const PLACES = ['vesperia', 'rossa', 'runara', 'bosco', 'porto'];
 export function newGame() {
   const s = {
-    me: { name: 'Tu', gold: 200, cards: { [MURO]: 1, [BIGLIETTO]: 1, [POTION]: 2, [id('Saetta')]: 1, [SCUDO]: 1 } }, hp: 20, wins: 0, turn: 0,
+    me: { name: 'Tu', gold: 200, cards: { [MURO]: 1, [BIGLIETTO]: 1, [POTION]: 2 } }, hp: 20, wins: 0, turn: 0,
     met: [], known: [], seals: [], halo: 0, market: [], chests: {}, boss: {}, visited: ['vesperia'], contest: -1, quizTurn: 0,
     secrets: [], told: [], fonts: [], bonus: 0, sleep: 0, ghost: 0, stolen: null,
     xp: 0, skills: [], moves: ['Colpo', 'Velo'], duels: 0, alms: 0, cured: [], lock: null, look: {},
     rivals: RIVALS.map((r, k) => ({ name: r.name, gold: 300, cards: {}, map: PLACES[k] })), map: 'vesperia', x: 11, y: 9,
   };
-  s.rivals.forEach((r, k) => { while (nums(r).length < 4) give(s, r, pick(ALL.filter(i => RIVALS[k].ranks.slice(0, 2).includes(CARDS[i].rank)))); give(s, r, pick(DUELS)); give(s, r, pick(DUELS)); });
+  s.rivals.forEach((r, k) => { while (nums(r).length < 4) give(s, r, pick(ALL.filter(i => RIVALS[k].ranks.slice(0, 2).includes(CARDS[i].rank)))); });
   return s;
+}
+// Una partita di quando in duello si giocavano le magie: spariscono, e ogni copia torna fiorini. Restituisce quanti ne ricevi tu.
+export function refund(s) {
+  const was = s.me.gold; for (const a of [s.me, ...s.rivals]) for (const i of owned(a)) if (CARDS[i].kind === 'gone') { a.gold += CARDS[i].base * a.cards[i]; delete a.cards[i]; }
+  if (s.lock && !guards(s.rivals[s.lock.k]).includes(s.lock.i)) s.lock = null; return s.me.gold - was;
 }
 export const owned = a => Object.keys(a.cards).map(Number);
 export const nums = a => owned(a).filter(i => i < SLOTS);
@@ -217,10 +212,10 @@ export function move(from, to, i) { if (!take(from, i)) return false; add(to, i)
 export const sellPrice = (s, i, n = 1) => Array.from({ length: n }, (_, k) => Math.floor(value(s, i, k) / 2)).reduce((a, b) => a + b, 0);
 export function sell(s, i, n = 1) { if (!(s.me.cards[i] >= n)) return 0; const p = sellPrice(s, i, n); s.me.gold += p; while (n--) take(s.me, i); return p; }
 export function buyCard(s, i) { const p = value(s, i); if (s.me.gold < p || !give(s, s.me, i)) return false; s.me.gold -= p; return true; }
-export function buyPack(s, a = s.me, forDuel = false) {
-  const cost = forDuel ? DUEL_PACK : PACK; if (a.gold < cost) return null;
-  a.gold -= cost;
-  return [0, 0, 0].map(() => { const bag = SPELLS.filter(i => DUELS.includes(i) === forDuel && free(s, i)).flatMap(i => Array(CARDS[i].weight).fill(i)), i = pick(bag); add(a, i); return i; });
+export function buyPack(s, a = s.me) {
+  if (a.gold < PACK) return null;
+  a.gold -= PACK;
+  return [0, 0, 0].map(() => { const bag = SPELLS.filter(i => free(s, i)).flatMap(i => Array(CARDS[i].weight).fill(i)), i = pick(bag); add(a, i); return i; });
 }
 export function list(s, seller, i, price) { const a = seller < 0 ? s.me : s.rivals[seller]; if (!take(a, i)) return false; s.market.push({ seller, id: i, price }); return true; }
 export function buyListing(s, m, buyer = s.me) {
@@ -268,7 +263,7 @@ export const stealable = (s, a) => nums(a).filter(i => a !== s.me || !s.seals.in
 export const guards = a => [MURO, RIMBALZO].filter(i => a.cards[i]);
 // Con più di 3 difese per tipo un rivale diventa impossibile da derubare.
 export const capGuards = r => [MURO, RIMBALZO].forEach(i => { while (r.cards[i] > 3) take(r, i); });
-// s.lock: la carta { k, i } che un tuo Sigillo impedisce di giocare a quel rivale contro la tua prossima magia, o in duello.
+// s.lock: la carta { k, i } che un tuo Sigillo impedisce di giocare a quel rivale contro la tua prossima magia.
 export const locked = (s, r) => s.lock && s.rivals[s.lock.k] === r ? s.lock.i : undefined;
 export function seal(s, k, i) { if (s.lock || !s.rivals[k].cards[i] || !take(s.me, SIGILLO)) return false; s.lock = { k, i, turn: s.turn }; return true; }
 // Una magia in volo. Il bersaglio può rispondere: Muro la ferma, Rimbalzo la rimanda all'altro, che può rispondere a sua volta, finché qualcuno non si difende più.
@@ -307,7 +302,6 @@ export function rivalTurn(s) {
   if (s.lock && s.turn - s.lock.turn > 20) { s.lock = null; out.news.push('Il tuo Sigillo si è consumato.'); }
   if (s.sleep) { s.sleep--; return out; }
   r.gold += 40 + rnd(60);
-  if (hand(r).length < 3 && r.gold >= 60 && Math.random() < .4) { r.gold -= 60; give(s, r, pick(DUELS)); }
   if (Math.random() < .3) r.map = pick(PLACES);
   if (!s.met.includes(k) && r.map === s.map && Math.random() < .5) { s.met.push(k); out.news.push(`${r.name} ti ha incrociato: ora i vostri Libri si conoscono.`); }
   const target = s.met.includes(k) && s.map !== 'isola' && s.turn >= s.ghost && stealable(s, s.me).length >= 5;
@@ -316,7 +310,7 @@ export function rivalTurn(s) {
   let act = pick(Object.entries(style.acts).flatMap(([a, n]) => Array(n).fill(a)));
   if (act === 'duel') { if (target && r.map === s.map && rested(s, r) && s.hp * 2 >= maxHp(s)) return { ...out, duel: k }; act = 'find'; }
   if (act === 'spell') {
-    if (owned(r).filter(i => CARDS[i].kind === 'spell' && !DUELS.includes(i)).length < 4 && r.gold >= PACK) { buyPack(s, r).filter(i => !isAttack(i) && i !== MURO && i !== RIMBALZO || i === GABELLA).forEach(i => take(r, i)); capGuards(r); }
+    if (owned(r).filter(i => CARDS[i].kind === 'spell').length < 4 && r.gold >= PACK) { buyPack(s, r).filter(i => !isAttack(i) && i !== MURO && i !== RIMBALZO || i === GABELLA).forEach(i => take(r, i)); capGuards(r); }
     const best = v => stealable(s, v).filter(i => !r.cards[i]).sort((a, b) => CARDS[b].base - CARDS[a].base)[0];
     const sp = [COLPO, SCIPPO, CAMBIO].find(i => r.cards[i]);
     if (sp !== undefined && target && Math.random() < .3) {
@@ -337,11 +331,11 @@ export function rivalTurn(s) {
 
 /* ---------- combattenti: le regole dello scontro sono in battle.js ---------- */
 export const you = s => B.fighter('Tu', lv(s), maxHp(s), B.nature(s.skills), s.moves.map(k => B.MOVES[k]), { hp: s.hp, me: true });
-export function wild(m) { const l = m.lv[0] + rnd(m.lv[1] - m.lv[0] + 1); return B.fighter(m.name, l, Math.round((7 + 3 * l) * m.hp), m.type, m.moves, { magic: 0 }); }
+export function wild(m) { const l = m.lv[0] + rnd(m.lv[1] - m.lv[0] + 1); return B.fighter(m.name, l, Math.round((7 + 3 * l) * m.hp), m.type, m.moves); }
 // I rivali crescono insieme a te. Ricordano quattro mosse, le ultime imparate.
 export function rival(s, r) {
-  const { type, up, hp, magic, moves } = RIVALS.find(x => x.name === r.name).duel, l = Math.min(B.MAX_LV, lv(s) + up);
-  return B.fighter(r.name, l, 18 + 2 * l + hp, type, moves.filter((_, j) => l >= RIVAL_LV[j]).slice(-B.SLOTS).map(k => B.MOVES[k]), { magic, lock: locked(s, r) });
+  const { type, up, hp, moves } = RIVALS.find(x => x.name === r.name).duel, l = Math.min(B.MAX_LV, lv(s) + up);
+  return B.fighter(r.name, l, 18 + 2 * l + hp, type, moves.filter((_, j) => l >= RIVAL_LV[j]).slice(-B.SLOTS).map(k => B.MOVES[k]));
 }
 // Fosco: si restituiscono tutti i punti dell'albero. Restano le mosse di base.
 export const FORGET = 500;
@@ -364,11 +358,11 @@ export const SECRETS = [
   mat('Moneta a Tre Facce', 'fontana', 'Il desiderio', 'Una moneta indecisa, e dell\'acqua che ascolta.', 'davanti a una fontana', c => c.cell === 'o', s => { s.bonus += 5; return { text: 'La moneta resta in piedi sull\'acqua, poi affonda. Ti senti più forte: +5 PV massimi.' }; }),
   mat('Isola Tascabile', 'isola', 'Basta aggiungere acqua', 'La carta lo dice: manca solo l\'acqua. Quella di un porto andrà bene.', 'davanti al mare di Portobruma', sea, () => ({ text: 'L\'isola tocca l\'acqua e cresce, cresce, cresce... In fondo al molo a sud ora parte una passerella.' })),
   mat('Nave in Bottiglia', 'nave', 'Si riparte', 'Un equipaggio impaziente cerca il mare aperto.', 'davanti al mare di Portobruma', sea, s => { s.me.gold += 2000; return { text: 'Il tappo salta e la nave prende il largo. Un attimo dopo è già di ritorno, con la stiva piena: 2000 fiorini!' }; }),
-  mat('Candela Fredda', 'ghiaccio', 'Sotto il ghiaccio', 'Tra gli alberi c\'è uno stagno che non gela mai. Quasi mai.', 'davanti allo stagno del Bosco Sussurro', c => c.map === 'bosco' && c.cell === 'w', s => { s.me.gold += 500; return { text: 'La fiamma sfiora lo stagno, che gela di colpo. Sul fondo, immobile, brilla un sacchetto: 500 fiorini e due carte.', got: gift(s, 'Gelo', 'Gelo') }; }),
+  mat('Candela Fredda', 'ghiaccio', 'Sotto il ghiaccio', 'Tra gli alberi c\'è uno stagno che non gela mai. Quasi mai.', 'davanti allo stagno del Bosco Sussurro', c => c.map === 'bosco' && c.cell === 'w', s => { s.me.gold += 500; return { text: 'La fiamma sfiora lo stagno, che gela di colpo. Sul fondo, immobile, brilla un sacchetto: 500 fiorini e due carte.', got: gift(s, 'Muro', 'Muro') }; }),
   mat('Dado Truccato', 'dado', 'Il dado del croupier', 'A Portobruma qualcuno ha perso un dado che non doveva esistere.', 'davanti alla porta della Sala dei Dadi', c => c.door === 'dice', s => { const i = casinoPrize(s), ok = i !== null && give(s, s.me, i); if (!ok) s.me.gold += 500; return { text: `Il croupier riconosce il dado, impallidisce e ti paga per tacere${ok ? '.' : ': 500 fiorini.'}`, got: ok ? [i] : [] }; }),
   mat('Fischietto Muto', 'fischio', 'Il richiamo', 'Nell\'erba alta c\'è chi sente quello che tu non senti.', 'mentre sei nell\'erba alta', c => 're'.includes(c.here), () => ({ text: 'Non senti niente. Poi l\'erba si muove tutta insieme: arrivano in tre, offesissimi!', horde: true })),
   mat('Quadro Vivo', 'ritratto', 'Il ritratto', 'Il quadro vorrebbe rivedere chi l\'ha dipinto.', 'davanti a Teo', c => c.who === 'Teo', () => ({ text: 'Teo guarda il quadro, poi te. Prende i pennelli e ti ridipinge da capo a piedi: hai un abito nuovo!' })),
-  mat('Calzino Fortunato', 'calzino', 'Il paio', 'Qualcuno di molto sfortunato ha un piede al freddo.', 'davanti a Gaspare', c => c.who === 'Gaspare', s => ({ text: 'Gaspare si sfila uno stivale: l\'altro calzino ce l\'ha lui! Per ringraziarti ti regala le sue magie da duello.', got: gift(s, 'Vampata', 'Riflesso', 'Scudo') })),
+  mat('Calzino Fortunato', 'calzino', 'Il paio', 'Qualcuno di molto sfortunato ha un piede al freddo.', 'davanti a Gaspare', c => c.who === 'Gaspare', s => ({ text: 'Gaspare si sfila uno stivale: l\'altro calzino ce l\'ha lui! Per ringraziarti ti regala le sue magie migliori.', got: gift(s, 'Colpo Grosso', 'Magnete', 'Muro') })),
   mat('Violino dei Sogni', 'violino', 'La canzone dimenticata', 'Chi vive a Vesperia da più tempo ha scordato una canzone.', 'davanti ad Ada', c => c.who === 'Ada', s => ({ text: 'Il violino attacca da solo. Ada chiude gli occhi: «La suonavano quando giocavo io». Dal suo vecchio Libro stacca due carte per te.', got: gift(s, 'Cassaforte', 'Copia') })),
   // c.wish: la carta scelta prima di consumare la stella
   mat('Stella Caduta', 'stella', 'Di nuovo in cielo', 'Vorrebbe tornare su. Chi ha saputo prenderla può anche lasciarla andare.', 'davanti a Sibilla', c => c.who === 'Sibilla', (s, c) => ({ text: 'La stella risale piano, e prima di sparire esaudisce il tuo desiderio.', got: give(s, s.me, c.wish) ? [c.wish] : [] })),
@@ -379,21 +373,21 @@ export const SECRETS = [
   mat('Specchio in Ritardo', 'specchio', 'Un\'ora fa', 'Mostra com\'erano le cose poco fa. Comodo, se poco fa avevi una carta in più.', 'entro 10 turni da un furto subìto', (c, s) => !!s.stolen && s.turn - s.stolen.turn <= 10 && !!s.rivals[s.stolen.k].cards[s.stolen.i], s => { const { k, i } = s.stolen; move(s.rivals[k], s.me, i); s.stolen = null; return { text: `Nello specchio hai ancora la carta che ti ha preso ${s.rivals[k].name}. Allunghi la mano, e la riprendi.`, got: [i] }; }),
   mat('Corona di Nessuno', 'corona', 'Nessuno in testa', 'Chi è primo ha tutti gli occhi addosso. A meno che non sia nessuno.', 'mentre sei in testa alla classifica', (c, s) => ranking(s)[0] === s.me, s => { s.ghost = s.turn + 60; return { text: 'Ti ignorano tutti, con grande rispetto: per 60 turni nessuno ti attaccherà.' }; }),
   mat('Lumaca Postina', 'posta', 'Pacco in giacenza', 'Consegna tutto, con i suoi tempi. Al mercato c\'è un pacco che aspetta da anni.', 'davanti alla porta del Mercato di Vesperia', c => c.door === 'market', s => ({ text: 'La lumaca entra, timbra tre moduli e torna trascinando un pacco: era per te, da sempre.', got: gift(s, 'Colpo Grosso', 'Scippo', 'Sigillo') })),
-  mat('Penna Testimone', 'cronaca', 'Cronaca di un duellante', 'Scrive solo cose accadute davvero. Falle avere qualcosa da scrivere.', 'dopo aver vinto almeno 3 duelli', (c, s) => s.duels >= 3, s => ({ text: 'La penna si alza da sola e racconta i tuoi duelli, colpo per colpo. L\'inchiostro diventa carta.', got: gift(s, 'Vampata', 'Saetta', 'Saetta') })),
+  mat('Penna Testimone', 'cronaca', 'Cronaca di un duellante', 'Scrive solo cose accadute davvero. Falle avere qualcosa da scrivere.', 'dopo aver vinto almeno 3 duelli', (c, s) => s.duels >= 3, s => ({ text: 'La penna si alza da sola e racconta i tuoi duelli, colpo per colpo. L\'inchiostro diventa carta.', got: gift(s, 'Copia', 'Guida', 'Spiata') })),
   mat('Lente del Domani', 'domani', 'Quello che verrà', 'Chi legge il futuro si è stancato di vederlo sfocato.', 'davanti a Sibilla', c => c.who === 'Sibilla', s => ({ text: 'Sibilla guarda nella lente e scoppia a ridere: «Allora vinci tu!». Poi si ricompone e ti regala due magie.', got: gift(s, 'Gabella', 'Copia') })),
-  mat('Rete per Stelle', 'pesca', 'Pesca notturna', 'Maglie strette, manico lungo. Di notte il mare è pieno di stelle, basta non guardare in alto.', 'davanti al mare di Portobruma, tra le 21 e le 6 del tuo orologio', c => sea(c) && (c.hour >= 21 || c.hour < 6), s => ({ text: 'Le stelle riflesse nell\'acqua si impigliano nella rete. Quando la tiri su, luccica di magie.', got: gift(s, 'Aureola', 'Cassaforte', 'Riflesso') })),
-  mat('Barattolo di Tuoni', 'tuono', 'L\'eco del tuono', 'Non agitare. A meno che non ci sia abbastanza eco.', 'davanti al lago della Grotta Risonante', c => c.map === 'grotta' && c.cell === 'w', s => ({ text: 'Il barattolo cade nel lago. Il tuono rimbalza da una parete all\'altra e ti si infila tra le pagine.', got: gift(s, 'Saetta', 'Saetta', 'Saetta', 'Vampata') })),
+  mat('Rete per Stelle', 'pesca', 'Pesca notturna', 'Maglie strette, manico lungo. Di notte il mare è pieno di stelle, basta non guardare in alto.', 'davanti al mare di Portobruma, tra le 21 e le 6 del tuo orologio', c => sea(c) && (c.hour >= 21 || c.hour < 6), s => ({ text: 'Le stelle riflesse nell\'acqua si impigliano nella rete. Quando la tiri su, luccica di magie.', got: gift(s, 'Aureola', 'Cassaforte', 'Rimbalzo') })),
+  mat('Barattolo di Tuoni', 'tuono', 'L\'eco del tuono', 'Non agitare. A meno che non ci sia abbastanza eco.', 'davanti al lago della Grotta Risonante', c => c.map === 'grotta' && c.cell === 'w', s => ({ text: 'Il barattolo cade nel lago. Il tuono rimbalza da una parete all\'altra e ti si infila tra le pagine.', got: gift(s, 'Rimbalzo', 'Rimbalzo', 'Sigillo') })),
   mat('Seme Gigante', 'germoglio', 'Un vaso abbastanza grande', 'Nessuno ha un vaso adatto. Ma un paese intero, triste e senza ombra...', 'davanti ai fiori di Valfioca', c => c.map === 'valfioca' && c.cell === 'f', s => { s.bonus += 2; return { text: 'Il seme affonda, trema, e un albero enorme copre d\'ombra tutta Valfioca. Tra i rami pendono delle carte. +2 PV massimi.', got: gift(s, 'Copia', 'Sigillo') }; }),
-  mat('Ombrello Bugiardo', 'sole', 'Finalmente il sole', 'Si apre solo quando c\'è il sole. C\'è un posto dove c\'è sempre.', 'sull\'Isola Tascabile', c => c.map === 'isola', s => ({ text: 'L\'ombrello si apre di scatto, felicissimo. Dentro qualcuno aveva nascosto le sue magie.', got: gift(s, 'Scudo', 'Scudo', 'Gelo') })),
+  mat('Ombrello Bugiardo', 'sole', 'Finalmente il sole', 'Si apre solo quando c\'è il sole. C\'è un posto dove c\'è sempre.', 'sull\'Isola Tascabile', c => c.map === 'isola', s => ({ text: 'L\'ombrello si apre di scatto, felicissimo. Dentro qualcuno aveva nascosto le sue magie.', got: gift(s, 'Aureola', 'Muro', 'Muro') })),
   { key: 'fonti', name: 'Tre sorsi', clue: 'Tre città, tre fontane, la stessa acqua.', how: 'Bevi alle fontane di Vesperia, Runara e Portobruma.', fx: s => { s.bonus += 3; return { text: 'Hai bevuto a tutte e tre le fontane. L\'acqua si ricorda di te: +3 PV massimi.' }; } },
-  { key: 'perfetto', name: 'Senza un graffio', clue: 'C\'è chi vince i duelli, e chi li vince bene.', how: 'Vinci un duello restando con almeno tre quarti dei PV.', fx: s => ({ text: 'Quasi nemmeno un graffio! Dal Libro dell\'avversario scivolano via due magie.', got: gift(s, 'Vampata', 'Vampata') }) },
+  { key: 'perfetto', name: 'Senza un graffio', clue: 'C\'è chi vince i duelli, e chi li vince bene.', how: 'Vinci un duello restando con almeno tre quarti dei PV.', fx: s => ({ text: 'Quasi nemmeno un graffio! Dal Libro dell\'avversario scivolano via due magie.', got: gift(s, 'Colpo Grosso', 'Scippo') }) },
   { key: 'crepa', at: ['rossa', 2, 13], name: 'La crepa', clue: 'Nella Zona Rossa una roccia luccica appena.', how: 'Esamina la roccia che luccica, in basso a sinistra nella Zona Rossa.', fx: s => { s.me.gold += 600; return { text: 'Nella roccia c\'è una crepa, e nella crepa 600 fiorini.' }; } },
-  { key: 'nido', at: ['bosco', 21, 6], name: 'Il nido', clue: 'Nel bosco un albero custodisce qualcosa che brilla.', how: 'Esamina l\'albero che luccica, a destra nel Bosco Sussurro.', fx: s => ({ text: 'Un Gufolo ha fatto il nido qui, e ruba le carte a chi passa. Ne riprendi due.', got: gift(s, 'Vampata', 'Gelo') }) },
-  { key: 'cavo', at: ['runara', 20, 4], name: 'L\'albero cavo', clue: 'A Runara anche gli alberi nascondono magie.', how: 'Esamina l\'albero che luccica, in alto a destra a Runara.', fx: s => ({ text: 'Nel tronco cavo qualcuno ha dimenticato delle carte.', got: gift(s, 'Riflesso', 'Scudo', 'Scudo') }) },
-  { key: 'geode', at: ['grotta', 20, 8], name: 'Il geode', clue: 'Nella grotta un cristallo batte come un cuore.', how: 'Esamina il cristallo che luccica, a destra nella Grotta Risonante.', fx: s => ({ text: 'Il cristallo si apre in due come una noce. Dentro ci sono delle magie, ancora calde.', got: gift(s, 'Sigillo', 'Vampata') }) },
-  { key: 'tronco', at: ['valfioca', 1, 12], name: 'Il nascondiglio', clue: 'A Valfioca qualcuno, prima di ammalarsi, ha messo da parte qualcosa.', how: 'Esamina l\'albero che luccica, in basso a sinistra a Valfioca.', fx: s => ({ text: 'Dietro la corteccia c\'è un involto: «Per chi arriva dopo».', got: gift(s, 'Muro', 'Rimbalzo', 'Riflesso') }) },
-  { key: 'valfioca', name: 'Nessuno tossisce più', clue: 'C\'è un paese dove il denaro non guarisce nessuno.', how: 'Cura tutti i malati di Valfioca.', fx: s => { s.bonus += 3; return { text: 'Valfioca è guarita! Le finestre si aprono, qualcuno tira fuori una fisarmonica. Ti mettono in mano tutto quello che hanno. +3 PV massimi.', got: gift(s, 'Aureola', 'Cassaforte', 'Vampata') }; } },
-  { key: 'ramo', name: 'Fino in cima', clue: 'Chi arriva in cima a un ramo vede l\'albero intero.', how: 'Impara tutte e tre le mosse di un ramo dell\'Aura.', fx: s => ({ text: 'Hai completato un ramo dell\'Aura. Il Libro lo sente, e si apre da solo su due pagine nuove.', got: gift(s, 'Sigillo', 'Riflesso') }) },
+  { key: 'nido', at: ['bosco', 21, 6], name: 'Il nido', clue: 'Nel bosco un albero custodisce qualcosa che brilla.', how: 'Esamina l\'albero che luccica, a destra nel Bosco Sussurro.', fx: s => ({ text: 'Un Gufolo ha fatto il nido qui, e ruba le carte a chi passa. Ne riprendi due.', got: gift(s, 'Scippo', 'Cambio Cieco') }) },
+  { key: 'cavo', at: ['runara', 20, 4], name: 'L\'albero cavo', clue: 'A Runara anche gli alberi nascondono magie.', how: 'Esamina l\'albero che luccica, in alto a destra a Runara.', fx: s => ({ text: 'Nel tronco cavo qualcuno ha dimenticato delle carte.', got: gift(s, 'Biglietto', 'Magnete', 'Muro') }) },
+  { key: 'geode', at: ['grotta', 20, 8], name: 'Il geode', clue: 'Nella grotta un cristallo batte come un cuore.', how: 'Esamina il cristallo che luccica, a destra nella Grotta Risonante.', fx: s => ({ text: 'Il cristallo si apre in due come una noce. Dentro ci sono delle magie, ancora calde.', got: gift(s, 'Sigillo', 'Colpo Grosso') }) },
+  { key: 'tronco', at: ['valfioca', 1, 12], name: 'Il nascondiglio', clue: 'A Valfioca qualcuno, prima di ammalarsi, ha messo da parte qualcosa.', how: 'Esamina l\'albero che luccica, in basso a sinistra a Valfioca.', fx: s => ({ text: 'Dietro la corteccia c\'è un involto: «Per chi arriva dopo».', got: gift(s, 'Muro', 'Rimbalzo', 'Guida') }) },
+  { key: 'valfioca', name: 'Nessuno tossisce più', clue: 'C\'è un paese dove il denaro non guarisce nessuno.', how: 'Cura tutti i malati di Valfioca.', fx: s => { s.bonus += 3; return { text: 'Valfioca è guarita! Le finestre si aprono, qualcuno tira fuori una fisarmonica. Ti mettono in mano tutto quello che hanno. +3 PV massimi.', got: gift(s, 'Aureola', 'Cassaforte', 'Copia') }; } },
+  { key: 'ramo', name: 'Fino in cima', clue: 'Chi arriva in cima a un ramo vede l\'albero intero.', how: 'Impara tutte e tre le mosse di un ramo dell\'Aura.', fx: s => ({ text: 'Hai completato un ramo dell\'Aura. Il Libro lo sente, e si apre da solo su due pagine nuove.', got: gift(s, 'Sigillo', 'Rimbalzo') }) },
 ];
 const hidden = (s, q) => !s.secrets.includes(q.key);
 export const glints = s => SECRETS.filter(q => q.at && q.at[0] === s.map && hidden(s, q));

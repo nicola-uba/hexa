@@ -52,7 +52,7 @@ export function blocked(x, m) {
   return x.st.bind && (m.cost || m.fx === 'charge') ? 'Sei legato: solo mosse senza Aura.' : '';
 }
 // Le difese valgono per tutto il turno, chiunque si muova per primo.
-const FIRST = ['veil', 'step', 'puppet', 'wall', 'mirror', 'gum', 'rest', 'open'], LAST = { up: 4, down: 4, eye: 6, omen: 5, bind: 3, haste: 4 };
+const FIRST = ['veil', 'step', 'puppet', 'gum', 'rest', 'open'], LAST = { up: 4, down: 4, eye: 6, omen: 5, bind: 3, haste: 4 };
 const did = (x, you, other) => x.me ? you : `${x.name} ${other}`;
 function hurt(x, n, log) {
   if (x.st.ward) { const a = Math.min(x.st.ward, n); x.st.ward -= a; n -= a; if (!x.st.ward) log.push(did(x, 'Il tuo scudo va in pezzi.', 'resta senza scudo.')); }
@@ -64,22 +64,20 @@ function act(x, y, m, beat) {
   const { log } = beat;
   if (x.st.stun) { x.st.stun = 0; x.load = null; beat.name = 'Paralisi'; log.push(did(x, 'Non riesci a muoverti: salti il turno.', 'non riesce a muoversi: salta il turno.')); return; }
   if (!m) return;
-  beat.name = m.name; if (m.card !== undefined && x.lock === m.card) { log.push('La carta è sigillata: non succede niente.'); return; }
-  x.last = m; x.pe -= m.cost; let use = m;
+  beat.name = m.name; x.pe -= m.cost; let use = m;
   if (m.fx === 'charge') { if (x.load !== m) { x.load = m; beat.name = 'Colpo in arrivo'; log.push(did(x, 'Ti prepari: al prossimo turno colpirai forte.', 'si prepara: al prossimo turno colpirà forte. Difenditi!')); return; } x.load = null; }
   if (m.fx === 'steal' && y.shown) { use = { ...y.shown, power: y.shown.power * 1.25, cost: 0, fx: y.shown.fx === 'multi' ? 'multi' : '' }; log.push(did(x, `Copi ${use.name}.`, `copia ${use.name}.`)); }
   if (!use.power) return quiet(x, y, m, log);
-  x.shown = use; beat.hit = true; const magic = m.card !== undefined, { step, wall, mirror, puppet, veil, gum } = y.now;
+  x.shown = use; beat.hit = true; const { step, puppet, veil, gum } = y.now;
   if (step) { log.push(did(y, `Eviti il colpo con ${step.name}!`, `evita il colpo con ${step.name}!`)); return; }
-  if (wall) { log.push(did(y, 'Il tuo Scudo ferma tutto.', 'ferma tutto con lo Scudo.')); return; }
-  if (!magic && use.fx !== 'sure' && Math.random() > (use.acc ?? .95)) { log.push('Mancato!'); return; }
+  if (use.fx !== 'sure' && Math.random() > (use.acc ?? .95)) { log.push('Mancato!'); return; }
   if (y.st.omen && Math.random() < .45) { log.push(did(y, 'Lo avevi previsto, e lo eviti!', 'è sfuggente, e lo evita!')); return; }
-  const sent = mirror && (magic || use.type !== null), back = sent || (puppet && !magic && Math.random() < .75), to = back ? x : y;
-  if (back) log.push(sent ? did(y, 'Il tuo Riflesso rimanda indietro il colpo!', 'rimanda indietro il colpo con il Riflesso!') : did(y, `Con ${puppet.name} gli giri il colpo contro!`, `ti gira il colpo contro con ${puppet.name}!`));
-  const eff = versus(use.type, to.type), crit = !magic && Math.random() < (x.st.eye ? .35 : .06), times = use.fx === 'multi' ? 2 + Math.floor(Math.random() * 4) : 1;
+  const back = puppet && Math.random() < .75, to = back ? x : y;
+  if (back) log.push(did(y, `Con ${puppet.name} gli giri il colpo contro!`, `ti gira il colpo contro con ${puppet.name}!`));
+  const eff = versus(use.type, to.type), crit = Math.random() < (x.st.eye ? .35 : .06), times = use.fx === 'multi' ? 2 + Math.floor(Math.random() * 4) : 1;
   // Contro chi gioca il danno è più basso e cresce più piano: un colpo toglie circa un sesto dei PV a ogni livello.
   let p = use.power * (to.me ? .7 + .03 * (x.lv - 1) : 1 + .07 * (x.lv - 1)) * affinity(x.type, use.type) * eff * (crit ? 1.5 : 1);
-  if (!magic) p *= (x.st.up || x.st.haste ? 1.4 : 1) * (x.st.down ? .65 : 1) * (x.st.gold ? 1.7 : 1);
+  p *= (x.st.up || x.st.haste ? 1.4 : 1) * (x.st.down ? .65 : 1) * (x.st.gold ? 1.7 : 1);
   if (m.fx === 'judge' && to.st.bind) p *= 2; if (to.now.veil) p *= .34; if (to.now.open || to.now.rest) p *= 1.35;
   let n = 0; for (let i = 0; i < times; i++) n += Math.max(1, Math.round(p * (.9 + Math.random() * .2)));
   const broken = [], real = hurt(to, n, broken); to.mark = use.type;
@@ -95,8 +93,6 @@ function act(x, y, m, beat) {
 // Mosse che non fanno danno, spiegate a chi gioca: quando le usa lui, e quando le usa l'altro.
 const QUIET = {
   veil: ['In questo turno subisci un terzo dei danni.', 'si copre: in questo turno subisce un terzo dei danni.'],
-  wall: ['In questo turno niente ti colpisce.', 'si ripara: in questo turno niente lo colpisce.'],
-  mirror: ['In questo turno rimandi indietro magie e mosse di Aura.', 'in questo turno rimanda indietro magie e mosse di Aura.'],
   puppet: ['In questo turno il suo attacco può colpire lui.', 'in questo turno può girarti contro il tuo attacco.'],
   up: ['Per 3 turni i tuoi attacchi sono più forti.', 'per 3 turni colpisce più forte.'],
   haste: ['Per 3 turni agisci per primo e colpisci più forte.', 'per 3 turni agisce per primo e colpisce più forte.'],
@@ -112,16 +108,14 @@ function quiet(x, y, m, log) {
   else if (m.fx === 'ward') { x.st.ward = 8 + x.lv; log.push(did(x, `Lo scudo assorbe i prossimi ${x.st.ward} danni.`, `alza uno scudo: assorbe i prossimi ${x.st.ward} danni.`)); }
   else if (m.fx === 'rest') { pe(6); const n = heal(x.max * .1); log.push(did(x, `Recuperi Aura e ${n} PV, ma sei scoperto.`, `recupera Aura e ${n} PV, ma è scoperto.`)); }
   else if (m.fx === 'heal') { const n = heal(x.max * .34); log.push(did(x, `Recuperi ${n} PV.`, `recupera ${n} PV.`)); }
-  else if (m.fx === 'seal') { y.lock = m.lock; log.push(`La carta ${m.what} è bloccata.`); }
 }
 // Un turno: A e B hanno già scelto. Restituisce le azioni nell'ordine in cui avvengono: chi (x), nome della mossa, righe da mostrare,
 // danni fatti a ciascuno e com'erano i due subito dopo. x.hit è il danno subìto in tutto il turno.
 export function round(A, B, a, b) {
   const beats = [], both = [[A, B, a], [B, A, b]], view = x => ({ ...x, st: { ...x.st } });
-  for (const [x, y, m] of both) { x.now = {}; x.hit = 0; if (m?.fx === 'seal' && !x.st.stun) y.lock = m.lock; }
-  for (const [x, , m] of both) if (m && !x.st.stun && FIRST.includes(m.fx) && (m.card === undefined || m.card !== x.lock)) x.now[m.fx] = m;
-  // Il Sigillo e le difese passano davanti a tutto: si vedono prima del colpo che fermano.
-  const speed = ([x, , m]) => (m?.fx === 'seal' ? 1000 : m && !m.power && FIRST.includes(m.fx) ? 500 : 0) + (x.st.haste ? 100 : 0) + x.lv; if (speed(both[1]) > speed(both[0])) both.reverse();
+  for (const [x, , m] of both) { x.now = m && !x.st.stun && FIRST.includes(m.fx) ? { [m.fx]: m } : {}; x.hit = 0; }
+  // Le difese passano davanti a tutto: si vedono prima del colpo che fermano.
+  const speed = ([x, , m]) => (m && !m.power && FIRST.includes(m.fx) ? 500 : 0) + (x.st.haste ? 100 : 0) + x.lv; if (speed(both[1]) > speed(both[0])) both.reverse();
   for (const [x, y, m] of both) if (x.hp && y.hp) {
     const beat = { x, log: [] }, was = [A.hit, B.hit]; act(x, y, m, beat);
     if (beat.log.length) beats.push({ ...beat, hits: [A.hit - was[0], B.hit - was[1]], after: [view(A), view(B)] });
@@ -133,10 +127,9 @@ export function round(A, B, a, b) {
   }
   return beats;
 }
-// Come sceglie un avversario: cards sono le magie che ha in mano, magic quanto le usa.
-export function think(x, y, cards = [], magic = 0) {
+// Come sceglie un avversario.
+export function think(x, y) {
   if (x.load) return x.load;
-  const hand = cards.filter(c => c.card !== x.lock); if (hand.length && Math.random() < magic) return hand[Math.floor(Math.random() * hand.length)];
   const can = x.moves.filter(m => !blocked(x, m)), weight = m => {
     if (m.power) return m.power * versus(m.type, y.type) * (m.fx === 'judge' && y.st.bind ? 2 : 1) * (m.fx === 'steal' && !y.shown ? 0 : 1) * (m.fx === 'multi' ? 3 : 1);
     if (m.fx === 'heal') return x.hp < x.max * .45 ? 25 : 0; if (m.fx === 'veil') return y.load ? 30 : 1.5; if (m.fx === 'rest') return x.pe < 4 ? 5 : 0;
@@ -145,7 +138,7 @@ export function think(x, y, cards = [], magic = 0) {
   let r = Math.random() * can.reduce((n, m) => n + weight(m), 0); return can.find(m => (r -= weight(m)) < 0) ?? MOVES.Colpo;
 }
 // Che cosa si intuisce di un avversario prima di scegliere: il tipo di azione, mai quale. Chi comincia a preparare un colpo non attacca ancora.
-export const intent = (x, m) => m?.card !== undefined ? 'spell' : m && m === x.load ? 'heavy' : m?.power && m.fx !== 'charge' ? 'attack' : 'calm';
+export const intent = (x, m) => m && m === x.load ? 'heavy' : m?.power && m.fx !== 'charge' ? 'attack' : 'calm';
 export const xpFor = (lv, mine, duel) => Math.max(2, Math.round((duel ? 14 + 3 * lv : 6 + 2 * lv) * Math.max(.2, Math.min(1.2, 1 + (lv - mine) * .12))));
 // Gli effetti in corso, in breve, da mostrare accanto ai PV.
 const WORDS = { up: 'più forte', haste: 'veloce', down: 'indebolito', bind: 'legato', stun: 'paralizzato', omen: 'sfuggente', eye: 'occhio', gold: 'febbre' };

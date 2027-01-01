@@ -8,10 +8,10 @@ import { PEOPLE, WARDROBE, dress } from './public/js/art.js';
 const all = [...Array(R.SLOTS).keys()], rate = (n, f) => Array.from({ length: n }, f);
 
 // ogni carta, mostro e persona ha il suo disegno; nomi unici, una sola origine per ogni casella
-for (const c of R.CARDS) assert(CARD_ART[c.name], c.name);
+const CARDS = R.CARDS.filter(c => c.kind !== 'gone'); for (const c of CARDS) assert(CARD_ART[c.name], c.name);
 for (const m of [...R.MOBS, ...Object.values(R.BOSSES)]) assert(MOB_ART[m.name] || PEOPLE[m.name], m.name);
 for (const n of [...Object.values(MAPS).flatMap(m => m.npcs.map(n => n.who)), ...R.RIVALS.map(r => r.name)]) assert(PEOPLE[n] || MOB_ART[n], n);
-assert.equal(new Set(R.CARDS.map(c => c.name)).size, R.CARDS.length); assert.equal(R.CARDS.filter(c => c.kind === 'num').length, R.SLOTS);
+assert.equal(new Set(CARDS.map(c => c.name)).size, CARDS.length); assert.equal(R.CARDS.filter(c => c.kind === 'num').length, R.SLOTS);
 const from = [...Object.values(R.SHOPS).flat(), ...R.CONTEST, ...R.CASINO, ...Object.values(R.CHESTS), ...R.QUESTS.map(q => q.gives), ...[...R.MOBS, ...Object.values(R.BOSSES)].map(m => R.id(m.drop))].filter(i => i < R.SLOTS);
 assert.deepEqual([...from].sort((a, b) => a - b), all); all.forEach(i => assert(R.howTo(i).length > 10));
 
@@ -40,7 +40,10 @@ assert(R.QUESTS.every(q => Object.values(MAPS).some(m => m.name === q.where)));
 // vendere n copie insieme rende quanto venderle una alla volta, e non se ne vendono più di quante se ne hanno
 for (const i of [0, 12, R.id('Tizzolo')]) { const [a, b] = [0, 0].map(() => { const s = R.newGame(); s.rivals.forEach(r => { r.cards = {}; }); s.me.cards = { [i]: 2 }; return s; }), p = R.sellPrice(a, i, 2); R.sell(b, i); R.sell(b, i); assert.equal(R.sell(a, i, 2), p); assert.equal(a.me.gold, b.me.gold); assert(!a.me.cards[i]); assert.equal(R.sell(a, i), 0); }
 // i salvataggi usano il numero della carta: quelle vecchie non si spostano
-assert.deepEqual([R.id('Scippo'), R.COPIA, R.POTION, R.id('Linfante'), R.id('Saetta'), R.SIGILLO, R.id('Lumicino')], [40, 52, 53, 59, 60, 65, 68]);
+assert.deepEqual([R.id('Scippo'), R.COPIA, R.POTION, R.id('Linfante'), R.SIGILLO, R.id('Lumicino')], [40, 52, 53, 59, 65, 68]);
+// una partita con le vecchie magie da duello (60-64) si carica: spariscono ovunque, e diventano fiorini una volta sola
+{ const s = R.newGame(), g = s.me.gold; Object.assign(s.me.cards, { 60: 3, 64: 1 }); s.rivals[1].cards[63] = 2; s.lock = { k: 1, i: 63, turn: 0 }; assert.equal(R.refund(s), 240); assert.equal(s.me.gold, g + 240); assert.equal(s.lock, null); assert([s.me, ...s.rivals].every(a => R.owned(a).every(i => R.CARDS[i].name))); assert(s.me.cards[R.MURO]); assert.equal(R.refund(s), 0); }
+for (let i = 0; i < 300; i++) { const s = R.newGame(); assert(R.buyPack(s).every(i => R.CARDS[i].kind === 'spell')); }
 // magie: Muro ferma, Rimbalzo restituisce, Aureola e Cassaforte proteggono
 {
   const set = (a, ...c) => { a.cards = Object.fromEntries(c.map(i => [i, 1])); }, fresh = () => { const s = R.newGame(); return [s, s.me, s.rivals[0]]; };
@@ -75,7 +78,7 @@ assert.deepEqual([R.id('Scippo'), R.COPIA, R.POTION, R.id('Linfante'), R.id('Sae
     const s = R.newGame(); s.rivals.forEach(r => all.forEach(i => { if (r.cards[i] === undefined && i % 5 === 0 && R.free(s, i)) r.cards[i] = 1; })); s.me.cards = q.card === undefined ? {} : { [q.card]: 1 }; const c = { ...none, ...right[q.key] };
     if (q.card !== undefined) { assert.equal(R.secretFor(s, q.card, none), undefined, `${q.key} scatta ovunque`); setup[q.key]?.(s); assert.equal(R.secretFor(s, q.card, c), q, `${q.key} non scatta`); }
     const { text, got } = R.discover(s, q, c); assert(text.length > 20 && Array.isArray(got)); if (q.card !== undefined) { assert(!s.me.cards[q.card]); assert.equal(R.secretFor(s, q.card, c), undefined, `${q.key} si ripete`); }
-    got.forEach(i => assert(s.me.cards[i], `${q.key}: carta promessa e non data`)); R.CARDS.forEach((k, i) => assert(R.copies(s, i) <= Math.max(k.limit, i === R.POTION ? 99 : 0), `${q.key}: tiratura di ${k.name}`));
+    got.forEach(i => assert(s.me.cards[i], `${q.key}: carta promessa e non data`)); R.CARDS.forEach((k, i) => assert(R.copies(s, i) <= Math.max(k.limit ?? 0, i === R.POTION ? 99 : 0), `${q.key}: tiratura di ${k.name}`));
   }
   const s = R.newGame(); s.secrets = ['pozzo']; assert.equal(R.room(s), R.FREE + 12); s.sleep = 2; const g = s.rivals.map(r => r.gold); R.rivalTurn(s); R.rivalTurn(s); assert.deepEqual(s.rivals.map(r => r.gold), g); assert.equal(s.sleep, 0);
 }
@@ -97,19 +100,17 @@ assert.deepEqual([R.id('Scippo'), R.COPIA, R.POTION, R.id('Linfante'), R.id('Sae
 // regole dei turni: caso fissato, un effetto alla volta
 {
   const M = B.MOVES, rnd = Math.random, go = (a, b, set = () => {}) => { const A = B.fighter('A', 5, 100, null, [M.Colpo, a]), F = B.fighter('B', 5, 100, null, [M.Colpo, b]); A.pe = A.maxPe = F.pe = F.maxPe = 20; set(A, F); const beats = B.round(A, F, a, b); return { A, F, beats, log: beats.flatMap(x => x.log), me: A.hit, foe: F.hit }; }; Math.random = () => .5;
-  const [saetta, vampata, gelo, scudo, riflesso] = R.DUELS.map(R.asMove), hit = go(M.Colpo, R.WAIT).foe; assert(hit > 3); assert(go(M.Colpo, M.Velo).foe < hit / 2); assert.equal(go(M.Colpo, scudo).foe, 0); assert.equal(go(vampata, scudo).foe, 0);
-  let x = go(M.Sfera, riflesso); assert(x.me > 0 && x.foe === 0); x = go(M.Colpo, riflesso); assert(x.foe === hit && x.me === 0); x = go(saetta, riflesso); assert(x.me > 0 && x.foe === 0);
-  x = go({ ...R.asMove(R.SIGILLO), fx: 'seal', lock: R.RIFLESSO, what: 'Riflesso' }, riflesso); assert.equal(x.F.lock, R.RIFLESSO); assert.notEqual(x.F.last, riflesso, 'la carta bloccata non si consuma'); B.round(x.A, x.F, saetta, riflesso); assert(x.F.hit > 0 && x.A.hit === 0);
+  const hit = go(M.Colpo, R.WAIT).foe; assert(hit > 3); assert(go(M.Colpo, M.Velo).foe < hit / 2);
   // chi è più veloce fa saltare la mossa subito, chi è più lento quella dopo; e non si resta paralizzati a ripetizione
-  x = go(gelo, M.Colpo); assert(x.foe > 0 && x.me === 0 && !x.F.st.stun); B.round(x.A, x.F, gelo, M.Colpo); assert(x.A.hit > 0);
-  x = go(gelo, M.Colpo, (A, F) => { F.lv = 9; }); assert(x.me > 0 && x.F.st.stun); B.round(x.A, x.F, R.WAIT, null); assert(x.A.hit === 0 && !x.F.st.stun);
-  x = go(M.Balzo, M.Colpo); assert(x.me === 0 && x.foe > 0); x = go(M.Gomma, M.Colpo); assert(x.foe > go(M.Gomma, R.WAIT).foe); x = go(M.Egida, M.Colpo); assert.equal(x.me, 0); x = go(M.Burattino, M.Colpo); assert(x.foe > 0 && x.me === 0); x = go(M.Recupero, null, A => { A.hp = 10; }); assert.equal(x.A.hp, 44); for (const m of Object.values(M)) { x.A.last = m; x.A.pe = m.cost; assert(!B.blocked(x.A, m), `${m.name}: con l'Aura che basta si ripete`); x.A.pe--; assert(!m.cost || B.blocked(x.A, m)); }
+  let x = go(M.Ordine, M.Colpo); assert(x.foe > 0 && x.me === 0 && !x.F.st.stun); B.round(x.A, x.F, M.Ordine, M.Colpo); assert(x.A.hit > 0);
+  x = go(M.Ordine, M.Colpo, (A, F) => { F.lv = 9; }); assert(x.me > 0 && x.F.st.stun); B.round(x.A, x.F, R.WAIT, null); assert(x.A.hit === 0 && !x.F.st.stun);
+  x = go(M.Balzo, M.Colpo); assert(x.me === 0 && x.foe > 0); x = go(M.Gomma, M.Colpo); assert(x.foe > go(M.Gomma, R.WAIT).foe); x = go(M.Egida, M.Colpo); assert.equal(x.me, 0); x = go(M.Burattino, M.Colpo); assert(x.foe > 0 && x.me === 0); x = go(M.Recupero, null, A => { A.hp = 10; }); assert.equal(x.A.hp, 44); for (const m of Object.values(M)) { x.A.pe = m.cost; assert(!B.blocked(x.A, m), `${m.name}: con l'Aura che basta si ripete`); x.A.pe--; assert(!m.cost || B.blocked(x.A, m)); }
   assert(go(M.Colpo, M.Colpo, A => { A.me = true; }).me < go(M.Colpo, M.Colpo).me, 'chi gioca subisce meno danno');
   const charge = { name: 'Carica', type: null, cost: 0, power: 8, fx: 'charge' }; x = go(M.Colpo, charge); assert(x.me === 0 && x.F.load === charge); assert.equal(B.think(x.F, x.A), charge); B.round(x.A, x.F, M.Velo, charge); assert(x.A.hit > 0 && !x.F.load);
   x = go(M.Catena, M.Colpo); assert(B.blocked(x.F, charge) && B.blocked(x.F, M.Sfera) && !B.blocked(x.F, M.Colpo)); x = go(M.Furto, M.Sfera, (A, F) => { F.shown = M.Sfera; }); assert(x.foe > 0 && x.log.some(l => l.includes(M.Sfera.name))); assert.equal(go(M.Verdetto, null, (A, F) => { F.st.bind = 2; }).foe > 1.8 * go(M.Verdetto, null).foe, true);
   // ogni azione dell'avversario ha un nome e una spiegazione, gli effetti si dicono, e i danni delle singole azioni fanno il totale
   const wildMoves = [...R.MOBS, ...Object.values(R.BOSSES)].flatMap(m => m.moves), effect = { weak: 'più deboli', bind: 'legato', stun: 'paralizzato' };
-  for (const m of [...Object.values(M), ...wildMoves, ...R.DUELS.map(R.asMove)]) for (const set of [() => {}, (A, F) => { F.load = m; A.shown = M.Sfera; A.me = true; }, (A, F) => { F.me = true; A.st.ward = 99; F.st.stun = 1; }]) {
+  for (const m of [...Object.values(M), ...wildMoves]) for (const set of [() => {}, (A, F) => { F.load = m; A.shown = M.Sfera; A.me = true; }, (A, F) => { F.me = true; A.st.ward = 99; F.st.stun = 1; }]) {
     const x = go(M.Colpo, m, set), mine = x.beats.filter(b => b.x === x.F); assert(mine.length === 1 && mine[0].name && mine[0].log.length, m.name);
     assert(!/undefined|NaN|null|true/.test(JSON.stringify([mine[0].name, x.log])), m.name); for (const i of [0, 1]) assert.equal(x.beats.reduce((n, b) => n + b.hits[i], 0), [x.me, x.foe][i]);
     if (effect[m.fx] && x.A.me) assert(mine[0].log.some(l => l.includes(effect[m.fx])), m.name);
@@ -117,24 +118,24 @@ assert.deepEqual([R.id('Scippo'), R.COPIA, R.POTION, R.id('Linfante'), R.id('Sae
   assert.equal(go(M.Velo, M.Colpo, (A, F) => { F.lv = 9; }).beats[0].name, M.Velo.name, 'prima la difesa, poi il colpo');
   x = go(M.Colpo, charge, A => { A.me = true; }); assert(x.log.some(l => l.includes('Difenditi')) && !JSON.stringify([x.beats[1].name, x.beats[1].log]).includes('Carica'), 'il nome si scopre solo quando arriva'); x = go(M.Catena, null, (A, F) => { F.load = charge; }); assert(!x.F.load && x.log.some(l => l.includes('perde il colpo')));
   // il segnale dice il tipo di azione, e chi comincia a preparare un colpo non attacca ancora
-  x = B.fighter('B', 5, 100, null, []); assert.deepEqual([M.Colpo, M.Balzo, saetta, scudo, M.Velo, M.Piena, charge, R.WAIT, null].map(m => B.intent(x, m)), ['attack', 'attack', 'spell', 'spell', 'calm', 'calm', 'calm', 'calm', 'calm']); x.load = charge; assert.equal(B.intent(x, charge), 'heavy');
+  x = B.fighter('B', 5, 100, null, []); assert.deepEqual([M.Colpo, M.Balzo, M.Velo, M.Piena, charge, R.WAIT, null].map(m => B.intent(x, m)), ['attack', 'attack', 'calm', 'calm', 'calm', 'calm', 'calm']); x.load = charge; assert.equal(B.intent(x, charge), 'heavy');
   Math.random = rnd;
 }
 // bilanciamento: ragionando si vince quasi sempre, con qualsiasi ramo; anche a caso ci si difende, ma il solo Colpo non basta
 {
   // Le chiavi delle mosse stanno nei salvataggi: queste non si toccano. I nomi invece sono liberi, ma tutti diversi, anche da quelli delle carte.
   assert.deepEqual(Object.keys(B.MOVES), ['Colpo', 'Velo', 'Quiete', 'Piena', 'Occhio', 'Azzardo', 'Macigno', 'Recupero', 'Meteora', 'Sfera', 'Raffica', 'Balzo', 'Spillo', 'Burattino', 'Ordine', 'Furto', 'Presagio', 'Ora d\'Oro', 'Catena', 'Egida', 'Verdetto', 'Gomma', 'Fulmine', 'Lampo']);
-  const names = [...Object.values(B.MOVES), ...R.CARDS].map(x => x.name); assert.equal(new Set(names).size, names.length); assert(Object.values(B.MOVES).every(m => m.brief.length <= 30 && m.desc));
+  const names = [...Object.values(B.MOVES), ...CARDS].map(x => x.name); assert.equal(new Set(names).size, names.length); assert(Object.values(B.MOVES).every(m => m.brief.length <= 30 && m.desc));
   const M = B.MOVES, paths = [[0, 1], [1, 0], [2, 1], [4, 5], [5, 4]].map(p => p.flatMap(t => B.TREE[t].map(m => m.key))), val = (x, y) => m => m.power * (m.fx === 'multi' ? 3 : 1) * B.versus(m.type, y.type) * B.affinity(x.type, m.type);
   const usable = x => x.moves.filter(m => !B.blocked(x, m)), plan = { caso: x => R.pick(usable(x)) ?? M.Colpo, 'solo Colpo': () => M.Colpo, ragionato: (x, y) => { const u = usable(x), has = k => u.includes(M[k]) && M[k]; return (y.load && (has('Balzo') || has('Velo'))) || (x.hp < x.max * .4 && has('Recupero')) || (x.pe < 3 && has('Quiete')) || (u.sort((a, b) => val(x, y)(b) - val(x, y)(a))[0] ?? M.Colpo); },
     // come ragionato, ma sfrutta il segnale: difese speciali solo contro un attacco, cure e preparazione quando l'altro non attacca
     segnale: (x, y, sign) => { const u = usable(x), has = k => u.includes(M[k]) && M[k], hot = sign === 'attack' || sign === 'heavy'; return (hot && (has('Balzo') || has('Burattino') || has('Gomma'))) || (sign === 'heavy' && has('Velo')) || (!hot && ((x.hp < x.max * .6 && has('Recupero')) || (x.pe < 5 && has('Quiete')))) || plan.ragionato(x, y); } };
   const hero = (lv, p) => { const s = R.newGame(); while (R.lv(s) < lv) s.xp += 5; for (const k of paths[p]) if (!B.lacks(lv, s.skills, M[k])) s.skills.push(k); const own = { type: B.nature(s.skills) }, best = [...s.skills].sort((a, b) => val(own, {})(M[b]) - val(own, {})(M[a])); s.moves = [...new Set([...best.slice(0, 2), 'Velo', lv < 8 ? 'Colpo' : best[2]])]; s.hp = R.maxHp(s); return s; };
-  const bout = (s, F, play, cards = []) => { const A = R.you(s); let n = 0; for (; A.hp && F.hp; n++) { assert(n < 400, 'scontro infinito'); const foe = F.st.stun ? null : B.think(F, A, cards, F.magic); B.round(A, F, A.st.stun ? null : plan[play](A, F, B.intent(F, foe)), foe); assert(A.hp >= 0 && F.hp >= 0 && A.pe >= 0 && F.pe >= 0 && A.pe <= A.maxPe && Number.isInteger(A.hp + F.hp)); } return { win: !F.hp, n, left: A.hp / A.max }; };
-  const N = 300, pct = (L, f = x => x.win) => Math.round(100 * L.filter(f).length / L.length), T = {}, cards = [R.id('Saetta'), R.SCUDO].map(R.asMove);
-  for (const play in plan) T[play] = Object.fromEntries([[2, 'duelli lv 2'], [8, 'lv 8'], [15, 'lv 15']].map(([lv, name]) => [name, pct(rate(N * 2, (_, i) => { const s = hero(lv, i % 5); return bout(s, R.rival(s, s.rivals[Math.floor(i / 5) % 5]), play, cards); }))]));
+  const bout = (s, F, play) => { const A = R.you(s); let n = 0; for (; A.hp && F.hp; n++) { assert(n < 400, 'scontro infinito'); const foe = F.st.stun ? null : B.think(F, A); B.round(A, F, A.st.stun ? null : plan[play](A, F, B.intent(F, foe)), foe); assert(A.hp >= 0 && F.hp >= 0 && A.pe >= 0 && F.pe >= 0 && A.pe <= A.maxPe && Number.isInteger(A.hp + F.hp)); } return { win: !F.hp, n, left: A.hp / A.max }; };
+  const N = 300, pct = (L, f = x => x.win) => Math.round(100 * L.filter(f).length / L.length), T = {};
+  for (const play in plan) T[play] = Object.fromEntries([[2, 'duelli lv 2'], [8, 'lv 8'], [15, 'lv 15']].map(([lv, name]) => [name, pct(rate(N * 2, (_, i) => { const s = hero(lv, i % 5); return bout(s, R.rival(s, s.rivals[Math.floor(i / 5) % 5]), play); }))]));
   for (const [i, m] of [...R.MOBS, ...Object.values(R.BOSSES)].entries()) for (const play in plan) T[play][m.name] = pct(rate(N, (_, k) => bout(hero(Math.max(1, m.lv[i > 8 ? 1 : 0]), k % 5), R.wild(m), play)));
-  console.table(T); const branches = paths.map((_, p) => [3, 8, 14, 20].map(lv => pct(rate(N * 2, (_, i) => { const s = hero(lv, p); return bout(s, R.rival(s, s.rivals[i % 5]), 'ragionato', cards); })))); console.log('rami ai livelli 3, 8, 14, 20:', branches.map((b, p) => `${B.TYPES[M[paths[p][0]].type]} ${b.join('/')}`).join(' · '));
+  console.table(T); const branches = paths.map((_, p) => [3, 8, 14, 20].map(lv => pct(rate(N * 2, (_, i) => { const s = hero(lv, p); return bout(s, R.rival(s, s.rivals[i % 5]), 'ragionato'); })))); console.log('rami ai livelli 3, 8, 14, 20:', branches.map((b, p) => `${B.TYPES[M[paths[p][0]].type]} ${b.join('/')}`).join(' · '));
   for (const k in T.ragionato) { assert(T.ragionato[k] > 80, `${k}: troppo difficile`); if (k.includes('lv')) { assert(T.caso[k] > 50, `${k}: chi gioca senza pensarci non ha speranze`); assert(T.ragionato[k] - T['solo Colpo'][k] > 25, `${k}: basta un pugno`); assert(T.segnale[k] - T.ragionato[k] < 12, `${k}: il segnale regala la vittoria`); } } for (const L of branches[0].map((_, i) => branches.map(b => b[i]))) assert(Math.min(...L) > 75 && Math.max(...L) - Math.min(...L) < 22, 'un ramo è troppo debole o troppo forte');
 }
 // guardaroba: ogni scelta ha un valore, e tornare all'inizio ridà l'aspetto di prima

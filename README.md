@@ -59,11 +59,11 @@ Sugli schermi touch compaiono i pulsanti. La copia avviata così, però, rispond
 
 - **Le carte.** Ognuna esiste in poche copie: «B-5» vuol dire rango B, cinque copie in tutto. Si trovano nei negozi, nei concorsi, nei forzieri, sconfiggendo mostri o facendo scambi con le persone.
 - **Il Libro.** Le caselle numerate tengono una copia ciascuna. Doppioni, magie, mostri e pozioni vanno nelle 30 caselle libere, fino a 5 carte uguali per casella.
-- **I combattimenti.** A ogni turno scegliete una delle vostre quattro mosse. I colpi semplici sono gratis, gli altri consumano Aura. Prima di scegliere vedete se l'avversario sta per attaccare o usare una magia, ma non quale. Se prepara un colpo forte avete un turno per difendervi.
+- **I combattimenti.** A ogni turno scegliete una delle vostre quattro mosse. I colpi semplici sono gratis, gli altri consumano Aura. Prima di scegliere vedete se l'avversario sta per attaccare, ma non con quale mossa. Se prepara un colpo forte avete un turno per difendervi.
 - **L'Aura.** A ogni livello ricevete un punto per imparare una mossa, dal Libro. I rami sono sei: Forza, Lancio, Comando, Enigma, Forgia e Muta. Ognuno è efficace contro il successivo, e quello in cui spendete più punti vi riesce meglio. In battaglia si portano quattro mosse alla volta.
 - **I mostri.** Vivono nell'erba alta. Chi viene sconfitto diventa una carta, che dice anche quale ramo teme. Se perdete, sparisce metà delle carte nelle caselle libere.
-- **Gli altri giocatori.** Potete scambiare carte, rubarle con le magie o sfidarli a duello, dove si giocano anche le magie da combattimento. Chi perde un duello cede una carta numerata.
-- **Difendersi.** Un Muro ferma una magia, un Rimbalzo la rimanda a chi l'ha lanciata, che può rispondere a sua volta finché uno dei due resta senza difese. Un Sigillo blocca una carta dell'avversario prima che la usi.
+- **Gli altri giocatori.** Potete scambiare carte, rubarle con le magie o sfidarli a duello. In duello contano solo le mosse, e chi perde cede una carta numerata.
+- **Difendersi.** Un Muro ferma una magia, un Rimbalzo la rimanda a chi l'ha lanciata, che può rispondere a sua volta finché uno dei due resta senza difese. Un Sigillo blocca il Muro o il Rimbalzo di un avversario prima che lo usi.
 - **Valfioca.** A est di Runara c'è un paese di malati che chiedono soldi per le medicine. Il denaro non li guarisce: scoprite voi che cosa serve.
 - **Materializzare.** Trasforma una carta nell'oggetto vero, e la consuma. Nel posto giusto può svelare uno dei 32 segreti: se la carta vibra, ci siete.
 - **Il finale.** Con 40 caselle piene comincia un quiz sulle carte: servono 7 risposte giuste su 10. Se un avversario riempie il Libro prima di voi, la partita è sua.
