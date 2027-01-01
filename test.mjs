@@ -5,6 +5,7 @@ import { MAPS, openIsle } from './public/js/maps.js';
 import { CARD_ART } from './public/js/cards.js';
 import { MOB_ART } from './public/js/mobs.js';
 import { PEOPLE, WARDROBE, dress } from './public/js/art.js';
+import { START, GUESTS, LINES, EPILOGUE, title } from './public/js/ending.js';
 const all = [...Array(R.SLOTS).keys()], rate = (n, f) => Array.from({ length: n }, f);
 
 // ogni carta, mostro e persona ha il suo disegno; nomi unici, una sola origine per ogni casella
@@ -14,6 +15,20 @@ for (const n of [...Object.values(MAPS).flatMap(m => m.npcs.map(n => n.who)), ..
 assert.equal(new Set(CARDS.map(c => c.name)).size, CARDS.length); assert.equal(R.CARDS.filter(c => c.kind === 'num').length, R.SLOTS);
 const from = [...Object.values(R.SHOPS).flat(), ...R.CONTEST, ...R.CASINO, ...Object.values(R.CHESTS), ...R.QUESTS.map(q => q.gives), ...[...R.MOBS, ...Object.values(R.BOSSES)].map(m => R.id(m.drop))].filter(i => i < R.SLOTS);
 assert.deepEqual([...from].sort((a, b) => a - b), all); all.forEach(i => assert(R.howTo(i).length > 10));
+
+// finale: una storia per ogni casella, una battuta per chiunque sia in piazza, e tutti raggiungibili anche se gli invitati arrivano al completo
+{
+  assert.deepEqual(Object.keys(EPILOGUE).sort(), all.map(i => R.CARDS[i].name).sort()); assert(CARD_ART['Benedizione di Vesperia']);
+  const m = MAPS.vesperia, s = R.newGame(), W = m.cells[0].length, at = (x, y) => x + y * W, here = [...m.npcs.map(n => [n.x, n.y]), ...m.spots, ...GUESTS.map(n => [n.x, n.y])], block = new Set(here.map(p => at(...p)));
+  assert.equal(block.size, here.length, 'due persone nello stesso posto');
+  const wall = (x, y) => !m.cells[y]?.[x] || 'T#wo='.includes(m.cells[y][x]) || m.houses.some(h => x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h), seen = new Set([at(...START)]), todo = [START];
+  assert(!block.has(at(...START)) && !wall(...START)); while (todo.length) { const [x, y] = todo.pop(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const p = [x + a, y + b], k = at(...p); if (seen.has(k) || block.has(k) || wall(...p)) continue; seen.add(k); todo.push(p); } }
+  for (const [x, y] of here) { assert(!wall(x, y), `festa: ${x},${y} nel muro`); assert([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => seen.has(at(x + a, y + b))), `festa: ${x},${y} irraggiungibile`); }
+  for (const n of GUESTS) { assert(PEOPLE[n.who] || MOB_ART[n.who], n.who); assert(n.line(s)); }
+  for (const who of [...m.npcs.map(n => n.who).filter(w => w !== 'Ada'), ...R.RIVALS.map(r => r.name)]) assert(LINES[who]?.(s), who);
+  assert.equal(GUESTS.filter(n => n.comes(s)).length, GUESTS.length - R.CURES.length - 1); s.cured = R.CURES.map(q => q.who); s.secrets = ['isola']; assert(GUESTS.every(n => n.comes(s)));
+  const plain = title(R.newGame()); assert.notEqual(title(s), plain); s.secrets = R.SECRETS.map(q => q.key); assert.notEqual(title(s), plain);
+}
 
 // l'isola segreta è irraggiungibile finché non la si scopre; poi vale come ogni altra mappa
 assert(!MAPS.porto.exits.some(e => e[2] === 'isola')); openIsle(true);

@@ -1,13 +1,14 @@
 import * as R from './rules.js';
 import * as B from './battle.js';
-import { T, K, PEOPLE, WARDROBE, dress, ailing, personSheet, mobSheet, chest, paintMap, backdrop } from './art.js';
+import { T, K, PEOPLE, WARDROBE, dress, ailing, personSheet, mobSheet, chest, paintMap, backdrop, feastLights, homeRoom } from './art.js';
 import { MOB_ART } from './mobs.js';
 import { paintCard } from './cards.js';
 import { MAPS, openIsle } from './maps.js';
+import { START, GUESTS, LINES, EPILOGUE, title } from './ending.js';
 
 const $ = id => document.getElementById(id), g = $('c').getContext('2d'), KEY = 'hexa-2';
 const DIR = { ArrowUp: ['up', 0, -1], ArrowDown: ['down', 0, 1], ArrowLeft: ['left', -1, 0], ArrowRight: ['right', 1, 0] };
-let s = R.newGame(), saved = false, dir = 'down', walk = null, steps = 0, busy = false, battle = null, ui = null, refunded = 0;
+let s = R.newGame(), saved = false, dir = 'down', walk = null, steps = 0, busy = false, battle = null, ui = null, home = null, refunded = 0;
 try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && MAPS[d.map]) { s = { ...s, ...d }; if (d.xp === undefined) R.wake(s); s.rivals.forEach(R.capGuards); refunded = R.refund(s); saved = true; } } catch { }
 // real: la partita vera, mentre in palestra si gioca su una copia.
 let real = null;
@@ -15,7 +16,8 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(real ?? s));
 const map = () => MAPS[s.map], fl = n => `${n} fiorini`, card = i => R.CARDS[i], have = i => s.me.cards[i] || 0;
 const rank = i => i < R.SLOTS ? `${card(i).rank}-${card(i).limit}` : { spell: 'Magia', item: 'Oggetto', mob: 'Mostro' }[card(i).kind];
 const el = (tag, text, cls = '') => { const e = document.createElement(tag); e.textContent = text; e.className = cls; return e; };
-const pic = (i, scale = 3) => { const e = document.createElement('canvas'); e.width = 80 * scale; e.height = 60 * scale; paintCard(e.getContext('2d'), card(i).name, scale); return e; };
+const ZERO = 'Benedizione di Vesperia', BLESSING = 'Quaranta caselle piene, e una piazza anche.';
+const pic = (i, scale = 3) => { const e = document.createElement('canvas'); e.width = 80 * scale; e.height = 60 * scale; paintCard(e.getContext('2d'), card(i)?.name ?? i, scale); return e; };
 
 // Chi parla ha il nome su una linguetta e, se è una persona, il ritratto.
 const PLACE_NAMES = ['Negozio', 'Arena', 'Mercato', 'Informazioni', 'Bottega delle Magie', 'Sala dei Dadi'];
@@ -27,12 +29,13 @@ function speak(text, tag) {
 }
 
 /* ---------- finestre: say() aspetta conferma, ask() restituisce l'indice o -1 ---------- */
+// Un testo al posto del numero mostra la carta 000, con quel testo sotto.
 function show(i) {
   $('card').hidden = i === undefined; if (i === undefined) return;
   if (i instanceof Node) { $('card').className = 'card'; return $('card').replaceChildren(i); }
-  const c = card(i), top = el('header', ''), type = c.kind === 'mob' && R.MOBS.find(m => m.name === c.name).type;
-  if (i < R.SLOTS) top.append(el('b', R.code(i))); top.append(el('span', c.name), el('b', rank(i)));
-  $('card').className = `card ${c.rank ?? c.kind}`; $('card').replaceChildren(top, pic(i, 6), el('p', c.desc + (type !== false ? `\nRamo: ${B.TYPES[type]}. Teme: ${B.TYPES[B.foeOf(type)]}.` : '')));
+  const zero = typeof i === 'string', c = zero ? { name: ZERO, rank: 'S', desc: i } : card(i), top = el('header', ''), type = c.kind === 'mob' && R.MOBS.find(m => m.name === c.name).type;
+  if (zero || i < R.SLOTS) top.append(el('b', zero ? '000' : R.code(i))); top.append(el('span', c.name), el('b', zero ? 'SS-1' : rank(i)));
+  $('card').className = `card ${c.rank ?? c.kind}`; $('card').replaceChildren(top, pic(zero ? ZERO : i, 6), el('p', c.desc + (type !== false ? `\nRamo: ${B.TYPES[type]}. Teme: ${B.TYPES[B.foeOf(type)]}.` : '')));
 }
 // Si salva prima di mostrare ogni messaggio: ricaricare la pagina non annulla furti e sconfitte.
 const say = (text, tag, i) => new Promise(done => {
@@ -81,12 +84,13 @@ const yes = async (text, cardId) => await ask(text, ['Sì', 'No'], { cardId }) =
 function toast(t) { const p = el('p', t); $('toast').append(p); while ($('toast').children.length > 3) $('toast').firstChild.remove(); setTimeout(() => p.remove(), 5000); }
 function hud() {
   $('hud').replaceChildren(el('b', map().name), ...[`Lv ${R.lv(s)}`, fl(s.me.gold), `Libro ${R.nums(s.me).length}/${R.SLOTS}`, `PV ${s.hp}/${R.maxHp(s)}`].map(x => el('span', x)));
-  $('hud').hidden = !!battle;
+  $('hud').hidden = !!(battle || home);
 }
-async function run(fn) { if (busy) return; busy = true; try { await fn(); } finally { busy = false; hud(); save(); } }
+async function run(fn) { if (busy) return; busy = true; try { await fn(); if (s.party === 1) await feast(); } finally { busy = false; hud(); save(); } }
 
 /* ---------- turno dei rivali e fine partita ---------- */
 async function turn() {
+  if (s.party) return;
   const { news, pact, attack, duel } = R.rivalTurn(s); news.forEach(toast);
   if (pact) await say(`Sei in testa, e gli altri se ne sono accorti: si alleano contro di te. Ti cercheranno, e passeranno le loro carte a ${pact}, che è il più avanti. Chi affronti in duello ti lascia in pace per ${R.REST} turni, e se qualcuno ti supera l'alleanza si scioglie.`, 'Alleanza');
   if (attack) await defend(attack);
@@ -101,19 +105,43 @@ async function follow(f) {
 }
 async function defend({ k, sp, want }) { await follow(R.flight(s, s.rivals[k], s.me, sp, want)); await fit(); }
 async function checkEnd() {
-  const w = R.winner(s); if (!w) return;
+  const w = R.winner(s); if (!w || s.party) return;
   if (w !== s.me) { await say(`${w.name} ha riempito tutte le ${R.SLOTS} caselle prima di te. La partita è sua.`); return restart(); }
   if (s.turn < s.quizTurn) return;
   await say(`Il Libro trema: tutte le ${R.SLOTS} caselle sono piene! Una voce annuncia il quiz finale. Servono ${R.QUIZ_OK} risposte giuste su 10.`);
   let good = 0; for (const [n, { q, opts, ok }] of R.quiz().entries()) if (await ask(`${n + 1}/10 · Giuste: ${good}\n${q}`, opts) === ok) good++;
   if (good < R.QUIZ_OK) { s.quizTurn = s.turn + 5; return say(`${good} su 10: non basta. Ripassa il Libro e difendi le tue carte, il quiz tornerà presto.`); }
-  await say(`${good} su 10! Ricevi la carta 000, la Benedizione di Vesperia. Hai vinto Hexa!`);
-  const prize = []; while (prize.length < 3) { const i = await pickCard(`Puoi portare tre carte nel mondo reale. Scegli la numero ${prize.length + 1}.`, R.nums(s.me).filter(i => !prize.includes(i))); if (i >= 0) prize.push(i); }
-  await say(`Torni a casa con ${prize.map(i => card(i).name).join(', ')}. Grazie per aver giocato!`); return restart();
+  s.party = 1; await say(`${good} su 10! Hai vinto Hexa. La voce si abbassa, come se sorridesse: «Torna a Vesperia. Ti stanno aspettando».`);
 }
-async function restart() { s = R.newGame(); world(); await intro(); }
-async function intro() {
-  await say('Vesperia ti dà il benvenuto! Hai al dito un anello e in mano un Libro vuoto. Per aprirlo premi X e di\' «Libro!».');
+// La festa: arrivano tutti in piazza e si gira liberamente, finché non si parla con Ada.
+async function feast() {
+  s.party = 2; s.map = 'vesperia'; [s.x, s.y] = START; dir = 'down'; walk = pet = null; s.rivals.forEach(r => r.map = s.map); world(); hud();
+  await say('È scesa la sera. In piazza hanno acceso le lanterne, e sono venuti tutti. Per te.', 'Vesperia');
+  await say('Fai un giro e saluta chi vuoi. Ada, al suo solito posto, ha in mano la carta 000: parla con lei quando ti va di tornare a casa.');
+}
+async function farewell() {
+  await say('Ada: Eccola, la Benedizione di Vesperia. Ne esiste una sola copia, e da stasera è tua.', '', BLESSING);
+  if (!await yes('Ada: Puoi portare nel mondo reale tre carte. Appena le scegli, la festa finisce e torni a casa. Hai salutato tutti?')) return;
+  const prize = [];
+  while (prize.length < 3) {
+    const i = await pickCard(`Quale carta porti a casa? La numero ${prize.length + 1} di 3.`, R.ALL.filter(i => !prize.includes(i)), i => s.homes.includes(i) ? 'storia già vissuta' : rank(i));
+    if (i >= 0) prize.push(i); else if (!prize.length) return; else prize.pop();
+  }
+  await say('Ada: Scelte bellissime. Adesso chiudi gli occhi, e non voltarti: noi ti salutiamo fino all\'ultimo.');
+  home = []; hud(); await say('Quando li riapri, sei nella tua stanza. Il Libro è sul tavolo. Le tre carte sono ancora calde.');
+  for (const i of prize) { home.push(pic(i)); await say(EPILOGUE[card(i).name], 'A casa', i); }
+  const n = new Set([...s.homes, ...prize]).size;
+  await say(`# ${title(s)}\nTurni ${s.turn} · Duelli vinti ${s.duels}\nSegreti ${s.secrets.length}/${R.SECRETS.length} · Storie di casa ${n}/${R.SLOTS}`, '', BLESSING);
+  await say('Il Libro resta chiuso sul tavolo. Certe notti, però, una casella si illumina: sull\'isola qualcuno sta raccontando la tua storia.', 'Fine');
+  await restart(prize);
+}
+// Le storie già vissute restano per sempre; le tre carte appena scelte si ritrovano nel Libro nuovo.
+async function restart(prize = []) {
+  s = { ...R.newGame(), look: s.look, homes: [...new Set([...s.homes, ...prize])] }; home = null; dir = 'down'; world(); await intro(prize.filter(i => R.give(s, s.me, i)));
+}
+async function intro(gifts = []) {
+  await say(`Vesperia ti dà il benvenuto! Hai al dito un anello e in mano un Libro ${gifts.length ? 'quasi ' : ''}vuoto. Per aprirlo premi X e di\' «Libro!».`);
+  if (gifts.length) await say(`Dentro c'è un biglietto: «Ho tenuto da parte una copia delle tue carte: ${gifts.map(i => card(i).name).join(', ')}. Sapevo di rivederti. Ada».`);
   await say(`Il Libro ha ${R.SLOTS} caselle numerate. Vince chi le riempie tutte per primo, ma ogni carta esiste in poche copie: «B-5» vuol dire rango B, cinque copie in tutto.`);
   if (await yes('Prima di partire: vuoi scegliere il tuo aspetto? Potrai cambiarlo quando vuoi dal Libro.')) await mirror();
   await say('Ada, vicino alla piazza, ti spiega come muoverti. Berta, nel campo di allenamento a sud, ti insegna a combattere e a difendere le tue carte.');
@@ -228,6 +256,7 @@ async function duelWith(r) {
   R.move(r, s.me, i); await gain(i);
 }
 async function talk(n) {
+  if (s.party) return n.who === 'Ada' ? farewell() : say((n.line ?? LINES[n.who])(s), n.who);
   if (n.k !== undefined) return rivalTalk(n.k);
   if (n.who === 'Ada') return ada();
   if (n.who === 'Lia') return lia();
@@ -353,18 +382,23 @@ async function secrets() {
   for (let i = 0; i >= 0;) i = await ask('', R.SECRETS.map(q => { const ok = s.secrets.includes(q.key); return { label: ok ? q.name : '???', sub: ok ? 'scoperto' : s.told.includes(q.key) ? 'spiegato' : '', info: ok || s.told.includes(q.key) ? `${q.name}\n${q.how}` : `Indizio\n${q.clue}` }; }), { start: i });
 }
 
+async function stories() {
+  for (let i = 0; i >= 0;) i = await ask('', R.ALL.map(i => { const ok = s.homes.includes(i), { name } = card(i); return { label: name, sub: ok ? 'vissuta' : '', cls: ok ? 'got' : 'off', info: ok ? EPILOGUE[name] : 'Che cosa succede se la porti a casa? Lo scopri scegliendola alla fine della partita.' }; }), { start: i, look: 'stories' });
+}
+
 /* ---------- Libro ---------- */
 async function book() {
   for (let i = 0; ;) {
     const who = s.met.map(k => s.rivals[k]), hunters = s.rivals.filter(r => R.allied(s, r));
-    i = await ask(`Libro!\nCaselle piene ${R.nums(s.me).length}/${R.SLOTS}${s.halo ? ` · Aureola ${s.halo}` : ''}`, [{ label: 'Caselle numerate', sub: `${R.nums(s.me).length}/${R.SLOTS}` }, { label: 'Caselle libere', sub: `${R.freeUsed(s.me)}/${R.room(s)}` }, { label: 'Giocatori', sub: `${who.length}/${s.rivals.length}` }, { label: 'Mosse', sub: spare() ? `${pts(spare())} da usare` : `Lv ${R.lv(s)}` }, { label: 'Segreti', sub: `${s.secrets.length}/${R.SECRETS.length}` }, 'Aspetto', 'Nuova partita', 'Chiudi'], { start: i });
+    i = await ask(`Libro!\nCaselle piene ${R.nums(s.me).length}/${R.SLOTS}${s.halo ? ` · Aureola ${s.halo}` : ''}`, [{ label: 'Caselle numerate', sub: `${R.nums(s.me).length}/${R.SLOTS}` }, { label: 'Caselle libere', sub: `${R.freeUsed(s.me)}/${R.room(s)}` }, { label: 'Giocatori', sub: `${who.length}/${s.rivals.length}` }, { label: 'Mosse', sub: spare() ? `${pts(spare())} da usare` : `Lv ${R.lv(s)}` }, { label: 'Segreti', sub: `${s.secrets.length}/${R.SECRETS.length}` }, 'Aspetto', { label: 'Storie di casa', sub: `${s.homes.length}/${R.SLOTS}` }, 'Nuova partita', 'Chiudi'], { start: i });
     if (i === 0) { if (await pages()) return; }
     else if (i === 1) { if (await loosePage()) return; }
     else if (i === 2) await say(`${R.ranking(s).map(a => a === s.me || who.includes(a) ? `${a.name} ${R.nums(a).length}${a === s.me ? '' : ` (${MAPS[a.map].name})`}` : `??? ${R.nums(a).length}`).join(' · ')}${hunters.length ? `\nAlleati contro di te: ${hunters.map(r => r.name).join(', ')}. Le carte vanno a ${R.chief(s).name}.` : ''}`, 'Classifica');
     else if (i === 3) { if (await moves()) return; }
     else if (i === 4) await secrets();
     else if (i === 5) await mirror();
-    else if (i === 6) { if (await ask('Vuoi cancellare questa partita e ricominciare?', ['No', 'Sì']) === 1) return restart(); }
+    else if (i === 6) await stories();
+    else if (i === 7) { if (await ask('Vuoi cancellare questa partita e ricominciare?', ['No', 'Sì']) === 1) return restart(); }
     else return;
   }
 }
@@ -556,7 +590,7 @@ async function hunt(m, boss) {
 
 /* ---------- mappa ---------- */
 // I rivali sono personaggi come gli altri, fermi al loro posto nella zona in cui si trovano.
-const people = (m = s.map) => [...MAPS[m].npcs, ...s.rivals.flatMap((r, k) => { if (r.map !== m) return []; const [x, y] = MAPS[m].spots[k]; return (x === s.x && y === s.y && m === s.map) ? [] : [RIVAL_NPC[k] = { ...RIVAL_NPC[k], who: r.name, k, x, y }]; })];
+const people = (m = s.map) => [...MAPS[m].npcs, ...(s.party === 2 ? GUESTS.filter(n => n.comes(s)) : []), ...s.rivals.flatMap((r, k) => { if (r.map !== m) return []; const [x, y] = MAPS[m].spots[k]; return (x === s.x && y === s.y && m === s.map) ? [] : [RIVAL_NPC[k] = { ...RIVAL_NPC[k], who: r.name, k, x, y }]; })];
 const RIVAL_NPC = R.RIVALS.map(() => ({ dir: 'down' }));
 const doorAt = (x, y) => map().houses.find(h => y === h.y + h.h - 1 && x === h.x + Math.floor(h.w / 2));
 const chestAt = (x, y, m = s.map) => { const c = MAPS[m].chest; return !!c && c[0] === x && c[1] === y && s.turn >= (s.chests[m] || 0); };
@@ -565,8 +599,9 @@ const solid = (x, y, m = s.map) => { const M = MAPS[m], c = M.cells[y]?.[x], exi
 const OPP = { up: 'down', down: 'up', left: 'right', right: 'left' };
 function act() {
   const [x, y] = front(), n = personAt(x, y), h = doorAt(x, y), q = R.glints(s).find(q => q.at[1] === x && q.at[2] === y);
-  if (q) return run(() => reveal(q));
+  if (q && !s.party) return run(() => reveal(q));
   if (n) { (n.k === undefined ? n : RIVAL_NPC[n.k]).dir = OPP[dir]; return run(() => talk(n)); }
+  if (s.party) return h && run(() => say('È chiuso: sono tutti in piazza.', h.name));
   if (h) return run(PLACES[h.act]);
   if (bossAt(x, y)) return run(async () => {
     const m = s.map, b = R.BOSSES[map().boss[2]]; if (!await yes(m === 'porto' ? 'Capitan Mareggia: "Palla prigioniera, tu contro la mia ciurma. Se vinci, il Faro è tuo."' : 'Un gigante di ruggine blocca il passaggio. Lo sfidi?')) return;
@@ -576,6 +611,7 @@ function act() {
   if (map().cells[y]?.[x] === 'o') return run(async () => { s.hp = R.maxHp(s); await say('L\'acqua della fontana ti rimette in forze.'); if (!s.fonts.includes(s.map)) s.fonts.push(s.map); if (s.fonts.length === 3) await reveal('fonti'); });
 }
 function arrive() {
+  if (s.party) return;
   const e = map().exits.find(e => e[0] === s.x && e[1] === s.y);
   if (e) { [, , s.map, s.x, s.y] = e; pet = null; if (LAND[s.map] && !s.visited.includes(s.map)) s.visited.push(s.map); hud(); save(); toast(map().name); if (s.map === 'valfioca' && s.alms < R.ALMS && s.cured.length < R.CURES.length) run(() => beg('Appena entri ti circondano, pallidi e infreddoliti. «Siamo tutti malati! Ci servono soldi per le medicine. Qualche fiorino, per favore...»')); return; }
   const due = ++steps % 40 === 0;
@@ -615,6 +651,7 @@ function drawMap(t) {
   }
   if (s.map === 'valfioca') for (const { who, x, y } of m.npcs) if (!s.cured.includes(who)) g.drawImage(ailing(), x * T + 9 - cx, y * T - 17 - cy + (still ? 0 : Math.sin(t / 500 + x)), 10, 10);
   if (s.map === 'grotta') { const q = g.createRadialGradient(px + 8 - cx, py - cy, 34, px + 8 - cx, py - cy, 130); q.addColorStop(0, '#14102e00'); q.addColorStop(1, '#14102eb0'); g.fillStyle = q; g.fillRect(0, 0, 240, 160); }
+  if (s.party) return feastLights(g, t, cx, cy, still);
   // Un luccichio breve ogni quattro secondi, sopra i nascondigli non ancora trovati.
   for (const { at: [, x, y] } of R.glints(s)) { const a = still ? .7 : Math.sin(Math.min(1, t % 4000 / 700) * Math.PI) * 3.5; if (a < .1) continue; g.fillStyle = '#fff8d0'; g.beginPath(); for (let i = 0; i < 8; i++) g.lineTo(x * T + 10 - cx + (i % 2 ? .25 : 1) * a * Math.cos(i * Math.PI / 4), y * T + 2 - cy + (i % 2 ? .25 : 1) * a * Math.sin(i * Math.PI / 4)); g.fill(); }
 }
@@ -632,7 +669,11 @@ function drawBattle(t) {
     g.font = "15px 'RocknRoll One',sans-serif"; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = '#1d2440'; const y = b - 12 - (still ? 0 : dt / 70); g.strokeText(`-${hits[i]}`, a, y); g.fillStyle = col; g.fillText(`-${hits[i]}`, a, y);
   });
 }
-function frame(t) { if (!battle) update(t); battle ? drawBattle(t) : drawMap(t); requestAnimationFrame(frame); }
+function drawHome() {
+  g.drawImage(homeRoom(home.length), 0, 0, 240, 160); g.drawImage(personSheet('me', 'down', 0, 20), 100, 40, 50, 82);
+  home.forEach((c, n) => { g.fillStyle = '#1d2440'; g.fillRect(155 + n * 28, 15, 26, 20.5); g.fillStyle = '#f2b632'; g.fillRect(156 + n * 28, 16, 24, 18.5); g.drawImage(c, 157.5 + n * 28, 17.5, 21, 15.5); });
+}
+function frame(t) { if (!battle) update(t); battle ? drawBattle(t) : home ? drawHome() : drawMap(t); requestAnimationFrame(frame); }
 
 /* ---------- comandi ---------- */
 const ALIAS = { w: 'ArrowUp', a: 'ArrowLeft', s: 'ArrowDown', d: 'ArrowRight', Enter: 'z', ' ': 'z', Escape: 'x' };
@@ -641,7 +682,7 @@ function press(k, repeat) {
   if (DIR[k]) { if (ui) ui.move?.(k); else { if (!busy && !walk) dir = DIR[k][0]; if (!held.includes(k)) held.push(k); } return true; }
   if (k !== 'z' && k !== 'x') return false;
   if (repeat) return true;
-  if (ui) k === 'z' ? ui.ok() : ui.back(); else if (!busy && !walk) k === 'z' ? act() : run(book);
+  if (ui) k === 'z' ? ui.ok() : ui.back(); else if (!busy && !walk) k === 'z' ? act() : run(s.party ? () => say('Il Libro è pieno, e per stasera può restare chiuso. Quando vuoi tornare a casa, parla con Ada.') : book);
   return true;
 }
 const release = k => { const i = held.indexOf(k); if (i >= 0) held.splice(i, 1); };
@@ -657,4 +698,4 @@ document.querySelectorAll('#pad button').forEach(b => {
 $('c').width = 240 * K; $('c').height = 160 * K; g.scale(K, K); g.imageSmoothingQuality = 'high';
 world(); hud(); requestAnimationFrame(frame);
 if (refunded) toast(`Nei duelli non si usano più le magie: per le tue ricevi ${fl(refunded)}.`);
-if (!saved) run(intro);
+if (!saved) run(intro); else if (s.party === 1) run(() => {});

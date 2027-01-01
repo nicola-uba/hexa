@@ -234,3 +234,35 @@ export const backdrop = (map, k) => sheet('scena' + map + k, 240, 160, k, d => {
   }
   [[178, 82, 46, 9], [58, 130, 52, 10]].forEach(([x, y, a, b]) => d.e(x, y, a, b, '#1d244026', 0));
 }, 1.2);
+
+/* ---------- il finale ---------- */
+// Fili di lanterne sopra la piazza, tesi tra case e alberi, in caselle: [x, y, x, y].
+const WIRES = [[4, 6.4, 19, 6.4], [7.6, 10.6, 22.5, 10.6], [4.5, 16.4, 19.5, 17]], BULBS = 13, LAMPS = ['#ffd766', '#ff9a6b', '#f7a8bd', '#8fe0d0'];
+const glow = () => sheet('glow', 64, 64, 1, d => { const q = d.g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, '#ff9c3c66'); q.addColorStop(1, '#ffc46a00'); d.g.fillStyle = q; d.g.fillRect(0, 0, 64, 64); });
+const SPARKS = ['#ffd766', '#ff7a6b', '#8fe0ff', '#b6f09a', '#f7a8ff', '#ffffff'];
+export function feastLights(g, t, cx, cy, still) {
+  const bulbs = WIRES.flatMap(([a, b, c, d]) => Array.from({ length: BULBS }, (_, i) => { const k = i / (BULBS - 1); return [(a + (c - a) * k) * T - cx, (b + (d - b) * k) * T - cy + 56 * k * (1 - k)]; }));
+  g.fillStyle = '#0b1150a8'; g.fillRect(0, 0, 240, 160);
+  g.globalCompositeOperation = 'lighter'; for (const [x, y] of bulbs) g.drawImage(glow(), x - 21, y - 17, 42, 42); g.globalCompositeOperation = 'source-over';
+  g.strokeStyle = INK; g.lineWidth = .7; for (let i = 0; i < bulbs.length; i += BULBS) { g.beginPath(); bulbs.slice(i, i + BULBS).forEach(([x, y]) => g.lineTo(x, y)); g.stroke(); }
+  bulbs.forEach(([x, y], i) => { g.fillStyle = LAMPS[i % 4]; g.beginPath(); g.ellipse(x, y + 2.4, 1.9, 2.5, 0, 0, 7); g.fill(); g.stroke(); });
+  // Tre fuochi alla volta, sfasati; con le animazioni ridotte restano fermi e aperti.
+  for (let j = 0; j < 3; j++) {
+    const at = still ? 1100 : t + j * 1000, n = Math.floor(at / 3000), k = at % 3000 / 3000, x = 30 + 180 * noise(n, j), y = 22 + 30 * noise(j, n), col = SPARKS[Math.floor(noise(n, j, 3) * 6)];
+    if (k < .25) { g.strokeStyle = '#ffe9b0'; g.lineWidth = 1; const h = y + (150 - y) * (1 - k / .25) ** 1.5; g.beginPath(); g.moveTo(x, h); g.lineTo(x, h + 7); g.stroke(); continue; }
+    const u = (k - .25) / .75, r = 36 * (1 - (1 - u) ** 3); g.globalAlpha = Math.min(1, 1.8 * (1 - u));
+    for (let i = 0; i < 32; i++) { const a = i < 20 ? i * Math.PI / 10 : i * Math.PI / 6, q = i < 20 ? r : r * .5, drop = y + 12 * u * u; g.strokeStyle = i < 20 ? col : '#fff8d0'; g.lineWidth = 2.2 * (1 - u * .6); g.beginPath(); g.moveTo(x + q * (.55 + .4 * u) * Math.cos(a), drop + q * (.55 + .4 * u) * Math.sin(a)); g.lineTo(x + q * Math.cos(a), drop + q * Math.sin(a)); g.stroke(); }
+    g.globalAlpha = 1;
+  }
+}
+// La stanza di casa. Fuori dalla finestra il tempo passa a ogni storia: notte, alba, giorno, tramonto.
+export const homeRoom = n => sheet('casa' + n, 240, 160, K, d => {
+  const g = d.g, [a, b] = [['#1b2250', '#5a5a9a'], ['#ff9a6b', '#ffe0a0'], ['#58b6ea', '#d8f3fb'], ['#6a4fb0', '#ffb27a']][n], sky = g.createLinearGradient(0, 14, 0, 58); sky.addColorStop(0, a); sky.addColorStop(1, b);
+  g.fillStyle = '#e9c9a0'; g.fillRect(0, 0, 240, 104); for (let x = 6; x < 240; x += 16) d.l(`M${x} 0V104`, '#dfb88a', 3);
+  d.p('M-4 104H244V164H-4Z', '#a8693f'); d.l('M0 118H240M0 136H240M40 104v14M130 104v14M210 104v14M84 118v18M176 118v18', '#8a5233', 1.2); d.e(125, 124, 52, 11, '#3f7f9a'); d.e(125, 124, 43, 8, '#e9dcc0', 0); d.e(125, 124, 37, 6, '#5aa0b8', 0);
+  d.r(6, 66, 76, 44, 4, '#8a5233'); d.r(10, 74, 72, 30, 5, '#3f7fd6'); d.r(12, 68, 26, 18, 6, W); d.l('M44 76v27M58 75v28M72 75v28', '#7fb0ee', 2); d.r(2, 56, 9, 56, 3, '#a8693f');
+  g.fillStyle = sky; g.fillRect(94, 12, 46, 42); if (n === 0 || n === 3) [[101, 20], [112, 28], [128, 18], [134, 34], [104, 38]].forEach(([x, y]) => d.star(x, y, 2, .7, '#fff8d0', 0, 4)); if (n === 0) d.c(126, 30, 5, '#fff1c0', 0); if (n === 1) d.c(124, 42, 7, '#fff1c0', 0); if (n === 2) d.c(128, 23, 5, '#fff1a0', 0);
+  d.p('M94 54V46l8-3 7 4 9-7 8 6 7-3 7 4V54Z', n === 2 ? '#7fb890' : '#3a3f72', 0); d.r(94, 12, 46, 42, 1, null, 3); d.l('M117 12V54M94 33H140', INK, 3); d.l('M94 12h46v42H94ZM117 12V54M94 33H140', '#f7fbff', 1.4); d.p('M90 8h54v5H90Z', '#a8693f'); d.p('M90 13q9 20-2 44l10-2q4-22 2-42Z', '#e4593f'); d.p('M144 13q-9 20 2 44l-10-2q-4-22-2-42Z', '#e4593f');
+  d.r(158, 74, 78, 6, 2, '#b8784a'); d.r(162, 80, 6, 34, 1, '#8a5233'); d.r(226, 80, 6, 34, 1, '#8a5233'); d.r(176, 63, 30, 11, 2, '#17614f'); d.l('M180 71h23', W, 2); d.star(191, 66.5, 2.6, 1.1, '#f2b632', 0);
+  d.l('M220 73V58', INK, 2); d.p('M212 58l4-12h8l4 12Z', '#ffd766'); d.e(220, 73.5, 6, 1.8, '#c3ccdf'); if (n === 0 || n === 3) d.c(220, 58, 22, '#ffd76633', 0);
+}, 1.1);

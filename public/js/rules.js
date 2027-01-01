@@ -95,7 +95,7 @@ export const id = name => { const i = CARDS.findIndex(c => c.name === name); if 
 const ids = (...names) => names.map(id);
 export const SLOTS = 40, FREE = 30, STACK = 5, PACK = 200, TIP = 80, HINT = 300, POTION = id('Pozione');
 export const code = i => String(i + 1).padStart(3, '0');
-const ALL = [...Array(SLOTS).keys()], SPELLS = CARDS.map((_, i) => i).filter(i => CARDS[i].kind === 'spell');
+export const ALL = [...Array(SLOTS).keys()]; const SPELLS = CARDS.map((_, i) => i).filter(i => CARDS[i].kind === 'spell');
 export const [SCIPPO, COLPO, CAMBIO, GABELLA, MURO, RIMBALZO, AUREOLA, CASSAFORTE, SPIATA, GUIDA, BIGLIETTO, MAGNETE, COPIA, SIGILLO] = SPELLS;
 // Bere o tentare la fuga: il turno passa senza far niente.
 export const WAIT = { name: 'Attesa', type: null, cost: 0, power: 0, fx: 'done' };
@@ -173,6 +173,8 @@ export function newGame() {
     me: { name: 'Tu', gold: 200, cards: { [MURO]: 1, [BIGLIETTO]: 1, [POTION]: 2 } }, hp: 20, wins: 0, turn: 0,
     met: [], known: [], seals: [], halo: 0, market: [], chests: {}, boss: {}, visited: ['vesperia'], contest: -1, quizTurn: 0,
     secrets: [], told: [], fonts: [], bonus: 0, sleep: 0, ghost: 0, stolen: null, hunt: false, next: null,
+    // party: 1 quiz superato, 2 alla festa. homes: le carte portate a casa in tutte le partite.
+    party: 0, homes: [],
     xp: 0, skills: [], moves: ['Colpo', 'Velo'], duels: 0, alms: 0, cured: [], lock: null, look: {},
     rivals: RIVALS.map((r, k) => ({ name: r.name, gold: 300, cards: {}, map: PLACES[k] })), map: 'vesperia', x: 11, y: 9,
   };

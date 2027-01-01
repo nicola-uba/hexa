@@ -85,6 +85,7 @@ button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
 
 /* schermi piccoli: la tua barra sotto quella dell'avversario, menu più largo e testo più piccolo */
 @container (max-width:640px){
+  #screen:has(#card:not([hidden])) #say.wait,#screen:has(#menu.stories:not([hidden])) #say{font-size:11.5px;line-height:1.2;padding-block:6px}
   #foe,#hero{left:2%;right:auto;width:48%;font-size:10px;padding:3px 7px 4px}#foe{top:3%}#hero{top:23%}
   #foe span,#hero span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#foe small,#hero small{font-size:9px}#foe .plan{position:absolute;left:calc(100% + 6px);top:-4px;white-space:nowrap}
   .battle #menu{width:64%;font-size:11px;padding:2px}.battle #menu button{min-height:22px;padding:2px 4px 2px 8px}#menu span i{font-size:9px}#menu button:has(i){gap:0 2px}

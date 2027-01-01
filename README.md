@@ -67,7 +67,7 @@ Sugli schermi touch compaiono i pulsanti. La copia avviata così, però, rispond
 - **Difendersi.** Un Muro ferma una magia, un Rimbalzo la rimanda a chi l'ha lanciata, che può rispondere a sua volta finché uno dei due resta senza difese. Un Sigillo blocca il Muro o il Rimbalzo di un avversario prima che lo usi.
 - **Valfioca.** A est di Runara c'è un paese di malati che chiedono soldi per le medicine. Il denaro non li guarisce: scoprite voi che cosa serve.
 - **Materializzare.** Trasforma una carta nell'oggetto vero, e la consuma. Nel posto giusto può svelare uno dei 32 segreti: se la carta vibra, ci siete.
-- **Il finale.** Con 40 caselle piene comincia un quiz sulle carte: servono 7 risposte giuste su 10. Se un avversario riempie il Libro prima di voi, la partita è sua.
+- **Il finale.** Con 40 caselle piene comincia un quiz sulle carte: servono 7 risposte giuste su 10. Chi lo supera torna a Vesperia, dove c'è una festa: si gira tra gli invitati, e quando si vuole si parla con Ada per scegliere le tre carte da portare nel mondo reale. Ognuna delle 40 ha la sua storia, e le storie già vissute restano nel Libro anche nelle partite nuove. La partita dopo comincia con una copia delle tre carte scelte. Se un avversario riempie il Libro prima di voi, la partita è sua.
 
 Per cominciare parlate con **Ada**, vicino alla piazza di Vesperia. Nel campo di allenamento a sud, **Berta** insegna a combattere e a difendere le carte, e un manichino si lascia colpire quanto volete: lì non si perde niente. L'aspetto del personaggio si cambia dal Libro.
 
@@ -90,6 +90,7 @@ Oltre alle regole controllano che ogni mappa sia percorribile e simulano duelli 
 | `public/js/rules.js` | Carte, mostri, avversari, magie e segreti, senza interfaccia |
 | `public/js/battle.js` | Mosse, livelli, albero dell'Aura e turni di combattimento |
 | `public/js/maps.js` | Mappe, persone e uscite |
+| `public/js/ending.js` | Testi del finale: invitati alla festa e storie di casa |
 | `public/js/game.js` | Menu, movimento, scontri e salvataggio |
 | `public/js/art.js`, `cards.js`, `mobs.js`, `pen.js` | Disegni, tutti fatti dal codice |
 | `test.mjs` | Test e simulazioni |
